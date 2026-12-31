@@ -3,7 +3,7 @@
 // plus a tiny naive-Bayes model that learns which goal a thought belongs to
 // from the way you have sorted things before.
 
-import { addDays, diffDays, parseISO, iso, MONTHS, fmtShort, weekdayIndex } from './dates.js';
+import { addDays, diffDays, parseISO, iso, MONTHS, fmtShort, weekdayIndex, DAYS } from './dates.js';
 
 /* ------------------------------------------------------------------ text */
 
@@ -381,10 +381,39 @@ function urgency(i, today) {
   return s;
 }
 
+/** Why a step sits where it does, in a few words ("due Friday · quick win"). */
+export function why(i, today) {
+  if (i.type === 'idea') return 'an idea, not a step yet';
+  if (i.type === 'note') return 'a note to keep';
+  if (i.type === 'someday') return 'for someday';
+  if (i.type === 'habit') return 'a habit, not a one-off';
+  const out = [];
+  if (i.day) {
+    const d = diffDays(today, i.day);
+    if (d < 0) out.push(`overdue by ${-d} ${d === -1 ? 'day' : 'days'}`);
+    else if (d === 0) out.push('due today');
+    else if (d === 1) out.push('due tomorrow');
+    else if (d <= 6) out.push(`due ${DAYS[weekdayIndex(i.day)]}`);
+    else if (d <= 14) out.push(`due ${fmtShort(i.day)}`);
+    else out.push(`not until ${fmtShort(i.day)}`);
+  }
+  if (i.flag === 'red') out.push('you flagged it');
+  if (QUICK.test(i.text)) out.push('quick win');
+  if (BLOCKED.test(i.text)) out.push('waits for something else');
+  // Age only explains the order when nothing else does.
+  if (!out.length && i.createdAt) {
+    const w = Math.floor(diffDays(i.createdAt.slice(0, 10), today) / 7);
+    if (w >= 2) out.push(`waiting ${w} weeks`);
+  }
+  if (!out.length && i.lane === 'week') out.push('already on this week');
+  if (!out.length) out.push(i.flag === 'yellow' ? 'flagged' : 'no date, no rush');
+  return out.slice(0, 2).join(' · ');
+}
+
 /**
  * Put a tangled goal into order: the most urgent / quickest things this week,
  * the next batch after that, and everything else (plus ideas) later.
- * Returns { lanes: Map(id -> lane), counts }
+ * Returns { lanes: Map(id -> lane), counts, order: [ids, first to last], reasons: Map(id -> text) }
  */
 export function untangle(items, { today, capacity = 5 }) {
   const open = items.filter((i) => !i.done && !i.trashed);
@@ -399,7 +428,8 @@ export function untangle(items, { today, capacity = 5 }) {
   ideas.forEach((i) => lanes.set(i.id, 'later'));
   const counts = { week: 0, next: 0, later: 0 };
   for (const l of lanes.values()) counts[l]++;
-  return { lanes, counts, order: [...ranked.map(([i]) => i.id), ...ideas.map((i) => i.id)] };
+  const reasons = new Map(open.map((i) => [i.id, why(i, today)]));
+  return { lanes, counts, order: [...ranked.map(([i]) => i.id), ...ideas.map((i) => i.id)], reasons };
 }
 
 /* ------------------------------------------------------- reality check */

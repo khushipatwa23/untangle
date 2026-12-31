@@ -147,6 +147,25 @@ test('untangle puts urgent and quick things first', () => {
   assert.deepEqual(counts, { week: 2, next: 2, later: 1 });
 });
 
+test('untangle explains each place in the order', () => {
+  const items = [
+    { id: 'a', text: 'Fix the website', type: 'task', day: TODAY, createdAt: '2027-02-01' },
+    { id: 'b', text: 'Send five samples', type: 'task', day: addDays(TODAY, 2), createdAt: '2027-02-01' },
+    { id: 'c', text: 'Pay the stall fee', type: 'task', day: addDays(TODAY, -3), createdAt: '2027-02-01' },
+    { id: 'd', text: 'Rebrand once the launch is done', type: 'task', createdAt: '2027-01-06' },
+    { id: 'e', text: 'What if the box was velvet?', type: 'idea', createdAt: '2027-02-01' },
+    { id: 'f', text: 'Rewrite product descriptions', type: 'task', createdAt: '2027-02-02' },
+  ];
+  const { reasons } = untangle(items, { today: TODAY, capacity: 3 });
+  assert.equal(reasons.get('a'), 'due today');
+  assert.equal(reasons.get('b'), 'due Friday · quick win');
+  assert.equal(reasons.get('c'), 'overdue by 3 days · quick win');
+  assert.equal(reasons.get('d'), 'waits for something else');
+  assert.equal(untangle([{ id: 'g', text: 'Make a sign for the stall', type: 'task', createdAt: '2027-01-06' }], { today: TODAY }).reasons.get('g'), 'waiting 4 weeks');
+  assert.equal(reasons.get('e'), 'an idea, not a step yet');
+  assert.equal(reasons.get('f'), 'no date, no rush');
+});
+
 test('reality check does honest arithmetic', () => {
   const g = { id: 'g1', deadline: addDays(TODAY, 14), target: 1000, current: 100 };
   const mk = (n, done) => Array.from({ length: n }, (_, i) => ({

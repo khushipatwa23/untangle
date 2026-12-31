@@ -39,7 +39,7 @@ On a phone:
 | **Week** | Seven day columns. Drag tasks between days. Habits get a weekly grid. |
 | **Month** | A calendar you can decorate with covers, stickers, words, washi tape, paper, and your own photos. |
 | **Season** | Twelve weeks at a glance. Each goal gets a reality check: *On track*, *Tight*, or *Delusional?* |
-| **Goal** | Board (Week / Next / Later / Done), Tangle (all the goal's steps as a knot of red string; press **Untangle** to see the order to do them in), and The maths. |
+| **Goal** | Board (Week / Next / Later / Done), Tangle, and The maths. The Tangle shows every step as a knot of red string. Press **Untangle** and the strings pull straight into one numbered thread: the order to do things in, with the reason for each place (*due Friday*, *quick win*, *waits for something else*). Nothing is saved until you put it on the board. |
 | **Case Files** | Every list as a folder, plus Proof (what you finished, with weekly reviews) and Let go (deleted, restorable). |
 | **Future Me** | Pace, best weekday, streaks, and letters to yourself that stay sealed until a date you choose. |
 
@@ -57,7 +57,7 @@ Everything smart runs as plain JavaScript on your device (`js/brain.js`):
 - **Which goal a thought belongs to**: a small naive Bayes classifier. It starts from the words
   in your goals and **learns from every thought you sort**.
 - **Duplicates**: word-overlap similarity against everything you already have.
-- **Untangle order**: ranks a goal's steps by due date, effort, and what fits this week.
+- **Untangle order**: overdue and dated steps first, then flagged ones, then quick wins (calls, emails, orders); steps that wait on something else go last. This week holds about what you finish in a week.
 - **Reality check**: compares what's left with what you have actually finished in the last
   three weeks. It needs a few finished things before it judges your pace.
 

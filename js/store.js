@@ -273,12 +273,17 @@ export function commitSort(rows) {
   });
 }
 
-export function applyLanes(lanes) {
+/** Put each item in its lane; `order` (ids, first to last) numbers the steps. */
+export function applyLanes(lanes, order = []) {
   commit(() => {
     for (const [id, lane] of lanes) {
       const it = itemById(id);
       if (it) it.lane = lane;
     }
+    order.forEach((id, n) => {
+      const it = itemById(id);
+      if (it) it.step = n + 1;
+    });
   });
 }
 

@@ -1,7 +1,7 @@
 import * as store from '../store.js';
 import { pill, help, addForm, fmtNum } from '../components.js';
 import { fmtShort, addDays } from '../dates.js';
-import { esc, attr, hash, rng } from '../ui.js';
+import { esc, attr, hash, rng, toast } from '../ui.js';
 import { ICON } from '../art.js';
 import { untangle, realityCheck, velocity } from '../brain.js';
 import { verdictStamp, tipButtons, expectedNow, removeGoalFlow } from './season.js';
@@ -18,8 +18,19 @@ const LANES = [
 
 function modeOf(ctx) {
   const m = ctx.args[1];
-  return m === 'tangle' || m === 'check' ? m : 'board';
+  return m === 'tangle' || m === 'check' || m === 'thread' ? m : 'board';
 }
+
+/** This week holds about what you finish in a week (3 to 7; 4 until there is a pace). */
+function capacityFor(g, today) {
+  const vel = velocity(store.live(), today, g.id);
+  return { vel, capacity: Math.max(3, Math.min(7, Math.round(vel) || 4)) };
+}
+
+// Whole cards only: the buttons inside a card carry the same data-id.
+const CARD = ':is(.pill, .thought-card)[data-id]';
+
+const byStep = (a, b) => (a.step || 1e9) - (b.step || 1e9) || String(a.createdAt).localeCompare(String(b.createdAt));
 
 export function render(ctx) {
   const g = store.goalById(ctx.args[0]);
@@ -35,18 +46,18 @@ export function render(ctx) {
       <a class="back" href="#/season">${ICON.left} Season</a>
       <h1 class="h-serif">${esc(g.title)} <em>by ${esc(fmtShort(g.deadline))}</em></h1>
       <div class="head-actions">
-        <nav class="seg big" aria-label="View">${tabs.map(([k, l]) => `<a class="${mode === k ? 'on' : ''}" href="#/goal/${g.id}${k === 'board' ? '' : `/${k}`}" ${mode === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+        <nav class="seg big" aria-label="View">${tabs.map(([k, l]) => { const on = mode === k || (mode === 'thread' && k === 'tangle'); return `<a class="${on ? 'on' : ''}" href="#/goal/${g.id}${k === 'board' ? '' : `/${k}`}" ${on ? 'aria-current="page"' : ''}>${l}</a>`; }).join('')}</nav>
         ${addForm('add-goal-item', 'Add something this needs', '', `add-goal-${g.id}`)}
       </div>
     </header>
-    ${mode === 'board' ? board(g, items) : mode === 'tangle' ? tangle(g, items) : check(g, items, ctx)}
+    ${mode === 'board' ? board(g, items) : mode === 'tangle' ? tangle(g, items) : mode === 'thread' ? thread(g, items, ctx) : check(g, items, ctx)}
   </section>`;
 }
 
 /* --------------------------------------------------------------- board */
 
 function board(g, items) {
-  const open = (lane) => items.filter((i) => !i.done && i.lane === lane);
+  const open = (lane) => items.filter((i) => !i.done && i.lane === lane).sort(byStep);
   const done = items.filter((i) => i.done).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)));
   return `<div class="board" data-hscroll data-scroll="board">
     ${LANES.map(([lane, label, tone]) => {
@@ -198,20 +209,102 @@ function check(g, items, ctx) {
   </div>`;
 }
 
+/* -------------------------------------------------------------- thread */
+
+const GROUPS = [
+  ['week', 'This week', 'red'],
+  ['next', 'Next', 'pink'],
+  ['later', 'Later', 'plain'],
+];
+
+/** The tangle, untangled: one thread through every step, in order, with the reason for each place. */
+function thread(g, items, ctx) {
+  const open = items.filter((i) => !i.done);
+  if (!open.length) {
+    return `<div class="paper empty-page"><p class="h-serif sm">Nothing to untangle. <em>Add what this goal needs.</em></p></div>`;
+  }
+  const { vel, capacity } = capacityFor(g, ctx.today);
+  const { lanes, order, reasons } = untangle(open, { today: ctx.today, capacity });
+  const byId = new Map(open.map((i) => [i.id, i]));
+  const steps = order.map((id) => byId.get(id)).filter((i) => store.isDoable(i));
+  const thoughts = order.map((id) => byId.get(id)).filter((i) => !store.isDoable(i));
+  const pace = vel * 3 >= 2
+    ? `This week holds ${capacity}: about what you finish in a week.`
+    : `This week holds ${capacity} until I know your pace.`;
+  let n = 0;
+  const list = GROUPS.map(([lane, label, tone]) => {
+    const mine = steps.filter((i) => lanes.get(i.id) === lane);
+    if (!mine.length) return '';
+    return `<li class="thread-group"><h3>${label} <small>${mine.length}</small></h3></li>
+      ${mine.map((i) => { n += 1; return `<li class="thread-step lane-${lane}" style="--i:${n}">
+        <span class="thread-n" aria-hidden="true">${n}</span>
+        <div class="thread-body">${pill(i, { tone, meta: ['day', 'time'], draggable: false })}<span class="thread-why">${esc(reasons.get(i.id) || '')}</span></div>
+      </li>`; }).join('')}`;
+  }).join('');
+  // Arriving from the tangle, the cards fly in themselves, so the rows skip their own entrance.
+  return `<div class="thread-page ${flipFrom ? 'is-arriving' : ''}">
+    <aside class="thread-intro paper">
+      <p class="thread-kicker">Untangled</p>
+      <h2 class="h-serif">Start at <em>1</em>.</h2>
+      <p class="thread-sub">Overdue and dated things first, then anything you flagged, then quick wins. Things that wait on something else go last. ${esc(pace)}</p>
+      <div class="thread-actions">
+        <button type="button" class="btn red" data-act="apply-thread">Put it on the board</button>
+        <a class="btn ghost" href="#/goal/${g.id}/tangle">Tangle it back</a>
+      </div>
+      <p class="hint">Nothing is saved yet. Tap a step to change its date or flag, and the order updates.</p>
+    </aside>
+    <div class="thread paper">
+      <ol class="thread-list">${list}</ol>
+      ${thoughts.length ? `<div class="thread-ideas">
+        <h3>Not steps yet <small>${thoughts.length}</small></h3>
+        <div class="thread-ideas-list">${thoughts.map((i) => pill(i, { draggable: false })).join('')}</div>
+      </div>` : ''}
+    </div>
+  </div>`;
+}
+
+/** Same curve, pulled flat: every point moved onto one horizontal line, so the string looks taut. */
+function taut(d) {
+  const nums = d.match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
+  const ys = nums.filter((_, k) => k % 2 === 1);
+  const y = ys.length ? Math.round(ys.reduce((a, b) => a + b, 0) / ys.length) : 300;
+  let k = 0;
+  return d.replace(/-?\d+(\.\d+)?/g, (m) => (k++ % 2 === 1 ? String(y) : m));
+}
+
+function rectsOf(sel) {
+  const rects = new Map();
+  document.querySelectorAll(sel).forEach((n) => rects.set(n.dataset.id, n.getBoundingClientRect()));
+  return rects;
+}
+
 /* ------------------------------------------------------------- actions */
 
 export const act = {
   untangle(el, e, ctx) {
     const g = store.goalById(ctx.args[0]);
-    const items = store.live().filter((i) => i.sorted && i.goalId === g.id);
-    const vel = velocity(store.live(), ctx.today, g.id);
-    const capacity = Math.max(3, Math.min(7, Math.round(vel) || 4));
-    const rects = new Map();
-    document.querySelectorAll('.tangle [data-id]').forEach((n) => rects.set(n.dataset.id, n.getBoundingClientRect()));
-    flipFrom = rects;
-    const { lanes } = untangle(items, { today: ctx.today, capacity });
-    store.applyLanes(lanes);
+    const box = document.querySelector('.tangle');
+    const go = () => { flipFrom = rectsOf(`.tangle ${CARD}`); ctx.go(`goal/${g.id}/thread`); };
+    if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
+    // Pull every string taut, let it go, and straighten the cards before they line up.
+    box.classList.add('is-untangling');
+    box.querySelectorAll('.tangle-lines path').forEach((p, k) => {
+      const d = p.getAttribute('d');
+      try {
+        p.animate([{ d: `path("${d}")`, opacity: 0.85 }, { d: `path("${taut(d)}")`, opacity: 0.85, offset: 0.6 }, { d: `path("${taut(d)}")`, opacity: 0 }],
+          { duration: 700, delay: k * 25, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
+      } catch { p.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }); }
+    });
+    setTimeout(go, 760);
+  },
+  'apply-thread'(el, e, ctx) {
+    const g = store.goalById(ctx.args[0]);
+    const open = store.live().filter((i) => i.sorted && i.goalId === g.id && !i.done);
+    const { lanes, order, counts } = untangle(open, { today: ctx.today, capacity: capacityFor(g, ctx.today).capacity });
+    flipFrom = rectsOf(`.thread-page ${CARD}`);
+    store.applyLanes(lanes, order);
     ctx.go(`goal/${g.id}`);
+    toast(`On the board: ${counts.week} this week, ${counts.next} next, ${counts.later} later.`);
   },
   'focus-add'(el) {
     document.querySelector('.goal-head .add-input')?.focus();
@@ -242,7 +335,7 @@ export function mount(root) {
   const from = flipFrom;
   flipFrom = null;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  root.querySelectorAll('.board [data-id]').forEach((el, i) => {
+  root.querySelectorAll(`.board ${CARD}, .thread-page ${CARD}`).forEach((el, i) => {
     const f = from.get(el.dataset.id);
     if (!f) return;
     const l = el.getBoundingClientRect();
