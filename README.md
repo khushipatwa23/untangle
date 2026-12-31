@@ -23,7 +23,7 @@ as the knot it really is, untangles it into a clear order, and checks the arithm
 how much is left, how fast you actually finish things, and whether that adds up before the deadline.
 When it doesn't, it says so. Kindly, and with a way out.
 
-### How it works, in five steps
+### How it works, in six steps
 
 1. **Tell it your goals.** Up to three for the next twelve weeks, in plain words. From
    *"Make my first $1,000 from the box shop by 28 March"* it reads a target (1,000), a unit (dollars)
@@ -38,10 +38,14 @@ When it doesn't, it says so. Kindly, and with a way out.
    pull straight into one numbered thread, the order to do things in. Each step shows the reason for its
    place: *due Friday*, *you flagged it*, *quick win*, *waits for something else*. Put it on the board and
    it splits into **This week**, **Next** and **Later**. This week holds about as much as you really finish.
-5. **Live the days.** **Today** shows what's left, your habits, an hour-by-hour timeline and your goal numbers.
+5. **Live the days.** **Today** opens with **Do first**: everything open, ranked *Critical*, *High*,
+   *Normal* or *Low*, with the reason for each (*1 day late*, *due today at 10:00*, *the shop goal is behind*).
+   Below it are what's left today, your habits, an hour-by-hour timeline and your goal numbers.
    **Week** lets you drag tasks between days, and **Month** is a calendar you can decorate with stickers.
    Each night the **Diary** gives you a page with a mood, a prompt, a photo, and the day's "receipts":
-   what you finished and which habits you kept.
+   what you finished and which habits you kept. You can lock it with a PIN.
+6. **Look back.** **Recap** sums up a week, a month or the whole season: what got done, which habits held,
+   how the days felt, and how each goal moved.
 
 Every week, the **Season** page does the honest maths. It marks each goal *On track*, *Tight* or
 *Delusional?*, with one-tap fixes like "Move the date to 9 Feb" or "Cut 7 things".
@@ -53,13 +57,14 @@ Every week, the **Season** page does the honest maths. It marks each goal *On tr
 - **It thinks without AI.** Sorting, date reading, untangling and the reality checks are plain JavaScript
   on your device. No account and no subscription. If you want, you can connect a free model running on your
   own computer (see below).
-- **Private by design.** Nothing leaves your browser. Not your goals, and not your diary. Your backup
-  is a file you keep.
+- **Private by design.** Nothing leaves your browser. Not your goals, and not your diary, which you can
+  lock with a PIN. Your backup is a file you keep.
 - **Your days and your plans talk to each other.** The diary pulls in what you actually did that day. Future Me
   notices patterns, like *"on days you walk before work, your mood averages 4.1 out of 5; on days you
   don't, 3"*.
-- **Made to be enjoyed.** A scrapbook look, sticker months, six colour themes, your photo turned into a
-  halftone print, and big satisfying stamps when you finish something.
+- **Made to be enjoyed.** A scrapbook look, sticker months, eleven colour themes (from Rose and Beige to
+  Cocoa), your photo turned into a halftone print, and big satisfying stamps when you finish something.
+- **Your weeks, your way.** A season can start on any day, and weeks start on the season's day or any day you pick.
 - **Works anywhere.** On phones and laptops, online or offline, installed like an app or straight in the browser.
 
 ### Who it's for
@@ -71,8 +76,8 @@ Every week, the **Season** page does the honest maths. It marks each goal *On tr
 
 ### A day with Untangle
 
-> **Morning.** Open **Today**: four things left, the welcome email at 10:00, lunch at 12:30.
-> A yellow note says yesterday's "call the bank" is still open; one tap moves it here.
+> **Morning.** Open **Today**. **Do first** puts "call the bank" on top, marked *Critical*, because it is a
+> day late; one tap puts it on today's page. Then the welcome email at 10:00, and lunch at 12:30.
 >
 > **Whenever a thought pops up.** Throw it in the **Brain Dump**. Don't sort it now.
 >
@@ -81,6 +86,7 @@ Every week, the **Season** page does the honest maths. It marks each goal *On tr
 >
 > **Sunday.** Sort the week's thoughts, untangle anything that grew, answer the weekly review in
 > **Case Files → Proof**, and check the **Season**. If a goal says *Delusional?*, pick a fix and move on.
+> Open **Recap** to see the week at a glance: done day by day, habits kept, and a face for every day.
 
 ## Screenshots
 
@@ -92,13 +98,15 @@ Every week, the **Season** page does the honest maths. It marks each goal *On tr
 | **Tangle**: press Untangle to get the order | **Season**: *On track*, *Tight* or *Delusional?* |
 | ![A diary page with a mood, the day's receipts and a month of moods](docs/screenshots/diary.webp) | ![Decorating the month with stickers](docs/screenshots/decorate.webp) |
 | **Diary**: a page a night, with a mood and the day's receipts | **Decorate**: covers, stickers, words, tape |
+| ![A month in review: done day by day, moods, habits and goals](docs/screenshots/recap.webp) | ![The diary locked with a PIN](docs/screenshots/lock.webp) |
+| **Recap**: a week, month or season, with moods | **Diary lock**: a PIN keeps it to yourself |
 
 On a phone:
 
 <p>
-  <img src="docs/screenshots/phone-today.webp" width="200" alt="Today on a phone">
-  <img src="docs/screenshots/phone-dump.webp" width="200" alt="Brain dump on a phone">
+  <img src="docs/screenshots/phone-today.webp" width="200" alt="Today on a phone, with Do first on top">
   <img src="docs/screenshots/phone-diary.webp" width="200" alt="Diary on a phone">
+  <img src="docs/screenshots/phone-recap.webp" width="200" alt="Recap on a phone">
   <img src="docs/screenshots/phone-season.webp" width="200" alt="Season on a phone">
 </p>
 
@@ -109,14 +117,16 @@ On a phone:
 | **Brain Dump** | Pour everything out, one thought per line, or paste a whole list. See it as a mind map ("Mess") or a list. |
 | **Sort** | Future Me sorts every thought at once: into a goal, habits, notes, someday, *let it go*, or *you have it already* (duplicates). Nothing is saved until you press Save, and you can drag anything to another column first. |
 | **Inbox** | The slow way: one thought at a time, filed into a folder with the number keys 1 to 9. |
-| **Today** | What's left today, habits with dot trackers, an hour-by-hour timeline, and live goal numbers. Yesterday's open tasks show up as a carry-over. |
-| **Diary** | One page a day: a mood (Glowing to Rough), a writing prompt, a photo, and the day's receipts (what you finished, habits kept). Saves as you type. A month-of-moods grid and past pages sit alongside, and Find searches it. Undo never touches it. |
+| **Today** | **Do first** ranks everything open as *Critical* (late or due today), *High* (due in the next two days, flagged red, or its goal is close or behind), *Normal* (on this week) or *Low* (up next), with the reason for each and a button to put it on today. Then what's left today, habits with dot trackers, an hour-by-hour timeline, and live goal numbers. |
+| **Diary** | One page a day: a mood (Glowing to Rough), a writing prompt, a photo, and the day's receipts (what you finished, habits kept). Saves as you type. A month-of-moods grid and past pages sit alongside, and Find searches it. Undo never touches it. Lock it with a 4 to 8 digit PIN: Today, Find, Recap and Future Me then keep its contents out of sight until you unlock it. |
 | **Week** | Seven day columns. Drag tasks between days. Habits get a weekly grid. |
 | **Month** | A calendar you can decorate with covers, stickers, words, washi tape, paper, and your own photos. |
 | **Season** | Twelve weeks at a glance. Each goal gets a reality check: *On track*, *Tight*, or *Delusional?* |
+| **Recap** | A week, a month or the whole season on one page: things done (with the change from last time), habits kept, diary pages, the average mood, done day by day, a face for every day, how many days felt each way, habits and goals, the receipts, and your best and hardest days. Every chart has a table view. |
 | **Goal** | Board (Week / Next / Later / Done), Tangle, and The maths. The Tangle shows every step as a knot of red string. Press **Untangle** and the strings pull straight into one numbered thread: the order to do things in, with the reason for each place (*due Friday*, *quick win*, *waits for something else*). Nothing is saved until you put it on the board. |
 | **Case Files** | Every list as a folder, plus Proof (what you finished, with weekly reviews) and Let go (deleted, restorable). |
 | **Future Me** | Pace, best weekday, streaks, which habit goes with your better diary days, and letters to yourself that stay sealed until a date you choose. |
+| **Settings** | Eleven themes, when your day starts and ends, the season's start date and length, which day weeks start on, the diary lock, backups, and **About**. |
 
 Shortcuts: `⌘K` / `Ctrl K` to find, `⌘Z` / `Ctrl Z` to undo. In the Inbox, use `1` to `9`
 to file, and `E` / `S` / `N` to edit, split, or skip.
@@ -128,11 +138,15 @@ Everything smart runs as plain JavaScript on your device (`js/brain.js`):
 - **Thought type**: rules that spot tasks, habits ("every morning…"), ideas ("what if…"),
   notes, someday wishes, events, and worries to let go of.
 - **Dates and times**: reads "tomorrow at 3", "next Friday", "on the 14th", "9:30pm", and similar.
+  "Next week" and "next Friday" follow the day your weeks start on.
 - **Goals**: reads numbers, units, and deadlines from a sentence like "Make my first $1,000 by 28 March".
 - **Which goal a thought belongs to**: a small naive Bayes classifier. It starts from the words
   in your goals and **learns from every thought you sort**.
 - **Duplicates**: word-overlap similarity against everything you already have.
 - **Diary patterns**: compares your diary moods on days you kept each habit with days you didn't (it needs about a week of moods).
+- **Do first**: the same signals, sorted into levels. Late or due today is *Critical*; due in two days, flagged red,
+  or part of a goal that is close or behind is *High*; on this week is *Normal*; the rest of the Next list is *Low*.
+  Ideas, events, the Later list and anything more than a week out stay out of it.
 - **Untangle order**: overdue and dated steps first, then flagged ones, then quick wins (calls, emails, orders); steps that wait on something else go last. This week holds about what you finish in a week.
 - **Reality check**: compares what's left with what you have actually finished in the last
   three weeks. It needs a few finished things before it judges your pace.
@@ -158,6 +172,9 @@ Chrome and Edge allow this on the same computer. Safari usually blocks it.
 - **Back up** from **Settings → Your data → Export a backup**. You get one `.json` file that also contains your
   photos and your diary. **Import** it on another device or browser to move everything across.
 - Clearing your browser's site data erases the planner. Export first.
+- The **diary lock** stores only a salted hash of your PIN (PBKDF2), never the PIN. It keeps the diary away from
+  anyone else using your device, but it is a lock, not encryption: the pages are still in the browser's storage
+  and in your backups. If you forget the PIN, you can erase the diary and start it again; your plans stay.
 
 ## Install it as an app
 
