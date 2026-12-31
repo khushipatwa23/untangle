@@ -6,11 +6,13 @@ import { dockIcon, ICON } from './art.js';
 import { openItemMenu, openHabitMenu, openMetric, stamp } from './components.js';
 
 import * as today from './views/today.js';
+import * as dump from './views/dump.js';
+import * as inbox from './views/inbox.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, welcome };
+const VIEWS = { today, dump, inbox, welcome };
 const DOCK = [
-  ['today', 'Today'],
+  ['today', 'Today'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
 
