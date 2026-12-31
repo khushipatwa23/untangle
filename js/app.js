@@ -15,12 +15,13 @@ import * as sort from './views/sort.js';
 import * as inbox from './views/inbox.js';
 import * as cases from './views/cases.js';
 import * as future from './views/future.js';
+import * as settings from './views/settings.js';
 import * as find from './views/find.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, week, month, season, goal, dump, sort, inbox, cases, future, find, welcome };
+const VIEWS = { today, week, month, season, goal, dump, sort, inbox, cases, future, settings, find, welcome };
 const DOCK = [
-  ['find', 'Find'], ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'],
+  ['find', 'Find'], ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'], ['settings', 'Settings'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
 

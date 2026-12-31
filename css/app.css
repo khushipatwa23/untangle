@@ -892,6 +892,28 @@ textarea.field { resize: vertical; min-height: 44px; }
 .letter-open { grid-column: 1 / -1; background: #fffaf2; color: #1d1015; border-radius: 8px; padding: 22px 24px; box-shadow: var(--shadow-sm); animation: rise 0.4s ease-out; }
 .letter-body { font: italic 21px/1.5 var(--serif); margin: 6px 0 16px; }
 
+/* ----------------------------------------------------------- settings */
+
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; align-items: start; }
+.set-card { padding: 24px; scroll-margin-top: 70px; }
+.set-card.wide { grid-column: 1 / -1; }
+.set-card .h-serif { margin-bottom: 12px; }
+.set-portrait { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: center; }
+.set-pic { background: var(--paper-2); border-radius: 12px; overflow: hidden; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-btn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1.5px solid var(--line-2); background: var(--paper); font-size: 13px; font-weight: 600; }
+.theme-btn span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); }
+.theme-btn.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.goal-rows { display: grid; gap: 14px; margin-bottom: 14px; }
+.goal-row { display: grid; grid-template-columns: 2.2fr 1fr 0.8fr 0.9fr 0.8fr 1.1fr auto; gap: 10px; align-items: end; padding-bottom: 14px; border-bottom: 1px dashed var(--line-2); }
+.goal-row .kw { grid-column: 1 / -2; margin-top: 0; }
+.goal-row .menu-label { margin: 0; }
+.goal-row .field.sm { width: 100%; }
+.goal-row .icon-btn { margin-bottom: 4px; }
+.ollama summary { cursor: pointer; font-weight: 600; font-size: 14px; margin: 6px 0; }
+.ollama[open] summary { margin-bottom: 8px; }
+.hint-list { margin: 6px 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); display: grid; gap: 4px; }
+
 /* -------------------------------------------------------------- find */
 
 .find-box { display: grid; gap: 4px; margin-bottom: 16px; }
