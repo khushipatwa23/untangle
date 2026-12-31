@@ -3,7 +3,7 @@
 // plus a tiny naive-Bayes model that learns which goal a thought belongs to
 // from the way you have sorted things before.
 
-import { addDays, diffDays, parseISO, iso, MONTHS, fmtShort, weekdayIndex, DAYS } from './dates.js';
+import { addDays, diffDays, parseISO, iso, MONTHS, fmtShort, weekdayIndex, startOfWeek, DAYS } from './dates.js';
 
 /* ------------------------------------------------------------------ text */
 
@@ -139,13 +139,17 @@ export function parseWhen(raw, today) {
   } else if ((m = text.match(/(?<!\b(?:about|for|re|regarding|since|last) )\b(?:by |on |this |before )?(next )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i))) {
     const target = DAY_NAMES.indexOf(m[2].toLowerCase());
     const wd = weekdayIndex(today);
-    // "Friday" = the coming Friday (today if it is Friday); "next Friday" = Friday of next week.
-    const delta = m[1] ? 7 - wd + target : (target - wd + 7) % 7;
-    day = addDays(today, delta); cut(m[0]);
+    // "Friday" = the coming Friday (today if it is Friday); "next Friday" = the Friday of next week,
+    // where the week starts on the user's day (Monday unless they chose otherwise).
+    if (m[1]) {
+      const nextWeek = addDays(startOfWeek(today), 7);
+      day = addDays(nextWeek, (target - weekdayIndex(nextWeek) + 7) % 7);
+    } else day = addDays(today, (target - wd + 7) % 7);
+    cut(m[0]);
   } else if ((m = text.match(/\b(?:by |on )?(?:this )?weekend\b/i))) {
     day = addDays(today, (5 - weekdayIndex(today) + 7) % 7); cut(m[0]);
   } else if ((m = text.match(/\bnext week\b/i))) {
-    day = addDays(today, 7 - weekdayIndex(today)); cut(m[0]);
+    day = addDays(startOfWeek(today), 7); cut(m[0]);
   } else if ((m = text.match(/\bin (\d{1,2}|a|one|two|three) (day|days|week|weeks)\b/i))) {
     const n = { a: 1, one: 1, two: 2, three: 3 }[m[1].toLowerCase()] ?? Number(m[1]);
     day = addDays(today, /week/i.test(m[2]) ? n * 7 : n); cut(m[0]);
@@ -408,6 +412,60 @@ export function why(i, today) {
   if (!out.length && i.lane === 'week') out.push('already on this week');
   if (!out.length) out.push(i.flag === 'yellow' ? 'flagged' : 'no date, no rush');
   return out.slice(0, 2).join(' · ');
+}
+
+/* --------------------------------------------------------------- triage */
+
+export const LEVELS = [
+  { id: 'critical', label: 'Critical', hint: 'late, or due today' },
+  { id: 'high', label: 'High', hint: 'due in the next two days, flagged red, or a goal is close' },
+  { id: 'normal', label: 'Normal', hint: 'on this week' },
+  { id: 'low', label: 'Low', hint: 'up next, no date' },
+];
+const LEVEL_RANK = { critical: 0, high: 1, normal: 2, low: 3 };
+
+/**
+ * What to do first today, ranked Critical → High → Normal → Low.
+ * items: all items; goals: the season's goals; checks: { goalId: realityCheck(...) }.
+ * Returns [{ item, level, reason, score }], most pressing first. Ideas, notes, events,
+ * things planned more than a week out and the Later list stay out of it.
+ */
+export function triage(items, { today, goals = [], checks = {} }) {
+  const goalMap = new Map(goals.map((g) => [g.id, g]));
+  const out = [];
+  for (const i of items) {
+    if (i.done || i.trashed || i.sorted === false || i.type !== 'task') continue;
+    const d = i.day ? diffDays(today, i.day) : null;
+    if (d != null && d > 7) continue;
+    if (d == null && i.lane === 'later' && i.flag !== 'red') continue;
+    const g = i.goalId ? goalMap.get(i.goalId) : null;
+    const c = g ? checks[g.id] : null;
+    const gd = g && c?.verdict !== 'done' && c?.verdict !== 'past' ? diffDays(today, g.deadline) : null;
+    const behind = c && (c.verdict === 'delusional' || c.verdict === 'tight');
+    let level;
+    const why = [];
+    if (d != null && d < 0) { level = 'critical'; why.push(`${-d} ${d === -1 ? 'day' : 'days'} late`); }
+    else if (d === 0) { level = 'critical'; why.push(i.time ? `due today at ${i.time}` : 'due today'); }
+    else if (gd != null && gd >= 0 && gd <= 3) { level = 'critical'; why.push(`${g.short} is due ${gd === 0 ? 'today' : gd === 1 ? 'tomorrow' : `in ${gd} days`}`); }
+    else if (d != null && d <= 2) { level = 'high'; why.push(d === 1 ? 'due tomorrow' : `due ${DAYS[weekdayIndex(i.day)]}`); }
+    else if (i.flag === 'red') { level = 'high'; why.push('you flagged it red'); }
+    else if (behind && i.lane === 'week') { level = 'high'; why.push(`${g.short} is behind`); }
+    else if (gd != null && gd >= 0 && gd <= 14) { level = 'high'; why.push(`${g.short} is due ${fmtShort(g.deadline)}`); }
+    else if (d != null) { level = 'normal'; why.push(`due ${DAYS[weekdayIndex(i.day)]}`); }
+    else if (i.lane === 'week') { level = 'normal'; why.push('on this week'); }
+    else if (i.flag === 'yellow') { level = 'normal'; why.push('flagged'); }
+    else if (i.flag === 'red') { level = 'normal'; why.push('flagged red'); }
+    else { level = 'low'; why.push('up next'); }
+    if (i.flag === 'red' && !why[0].includes('flagged')) why.push('flagged red');
+    else if (behind && !why[0].includes('behind') && level !== 'low') why.push(`${g.short} is behind`);
+    else if (QUICK.test(i.text)) why.push('quick win');
+    // Late beats due today, however it is flagged.
+    let score = urgency(i, today) + (behind ? 1.5 : 0) + (d != null && d < 0 ? 8 + Math.min(-d, 7) : 0) - (i.step || 0) * 0.01;
+    if (i.time && d === 0) score += 0.5;
+    if (why.length < 2 && g && !why[0].includes(g.short)) why.push(g.short);
+    out.push({ item: i, level, reason: why.slice(0, 2).join(' · '), score });
+  }
+  return out.sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || b.score - a.score || String(a.item.createdAt).localeCompare(String(b.item.createdAt)));
 }
 
 /**

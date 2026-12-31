@@ -3,30 +3,32 @@
 
 import * as store from '../store.js';
 import { help } from '../components.js';
-import { addDays, diffDays, parseISO, DAYS, MONTHS, DAYS_SHORT, weekdayIndex, fmtShort, monthGrid } from '../dates.js';
-import { esc, attr, pickFile, toast, confirmBox, hash } from '../ui.js';
+import { addDays, diffDays, parseISO, DAYS, MONTHS, DAYS_SHORT, weekdayIndex, weekOrder, fmtShort, monthGrid } from '../dates.js';
+import { esc, attr, pickFile, toast, confirmBox, hash, modal } from '../ui.js';
 import { ICON } from '../art.js';
 import { mediaCache, putMedia, delMedia, fileToDataURL, resizeImage } from '../media.js';
+import * as lock from '../lock.js';
 
 export const title = 'Diary';
 
+// Moods are an ordered scale, so they wear a diverging palette: red for good days, a neutral
+// grey for okay, blue for hard days. The colours are CSS variables, with their own steps on dark themes.
 export const MOODS = [
-  { v: 5, label: 'Glowing', color: '#e0203a', mouth: 'M10.5 18.5 Q16 26 21.5 18.5 Z' },
-  { v: 4, label: 'Good', color: '#f48aa4', mouth: 'M11 19 Q16 23.5 21 19' },
-  { v: 3, label: 'Okay', color: '#f3d65a', mouth: 'M11.5 20.5 H20.5' },
-  { v: 2, label: 'Low', color: '#b9a7ee', mouth: 'M11 22 Q16 18.5 21 22' },
-  { v: 1, label: 'Rough', color: '#6b5961', mouth: 'M10.5 23 Q16 16.5 21.5 23' },
-];
+  { v: 5, label: 'Glowing', mouth: 'M10.5 18.5 Q16 26 21.5 18.5 Z' },
+  { v: 4, label: 'Good', mouth: 'M11 19 Q16 23.5 21 19' },
+  { v: 3, label: 'Okay', mouth: 'M11.5 20.5 H20.5' },
+  { v: 2, label: 'Low', mouth: 'M11 22 Q16 18.5 21 22' },
+  { v: 1, label: 'Rough', mouth: 'M10.5 23 Q16 16.5 21.5 23' },
+].map((m) => ({ ...m, color: `var(--mood-${m.v})`, ink: `var(--mood-${m.v}-ink)` }));
 export const moodOf = (v) => MOODS.find((m) => m.v === v) || null;
 
-/** A small drawn face for a mood. */
+/** A small drawn face for a mood: the mouth says the mood as well as the colour. */
 export function face(m, size = 34) {
-  const ink = m.v === 1 ? '#fff' : '#1d1015';
   return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">
-    <circle cx="16" cy="16" r="14" fill="${m.color}"/>
-    ${m.v >= 4 ? '<ellipse cx="8.2" cy="18.5" rx="2.3" ry="1.4" fill="#fff" opacity=".35"/><ellipse cx="23.8" cy="18.5" rx="2.3" ry="1.4" fill="#fff" opacity=".35"/>' : ''}
-    <circle cx="11.5" cy="13" r="1.8" fill="${ink}"/><circle cx="20.5" cy="13" r="1.8" fill="${ink}"/>
-    <path d="${m.mouth}" fill="${m.v === 5 ? ink : 'none'}" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="16" cy="16" r="14" style="fill:${m.color}"/>
+    ${m.v >= 4 ? '<ellipse cx="8.2" cy="18.5" rx="2.3" ry="1.4" fill="#fff" opacity=".3"/><ellipse cx="23.8" cy="18.5" rx="2.3" ry="1.4" fill="#fff" opacity=".3"/>' : ''}
+    <circle cx="11.5" cy="13" r="1.8" style="fill:${m.ink}"/><circle cx="20.5" cy="13" r="1.8" style="fill:${m.ink}"/>
+    <path d="${m.mouth}" style="fill:${m.v === 5 ? m.ink : 'none'};stroke:${m.ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -60,7 +62,106 @@ function dayOf(ctx) {
 }
 const words = (t) => (String(t || '').trim().match(/\S+/g) || []).length;
 
+export const PADLOCK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+/** The PIN pad. It wires itself (see wirePin), so it works on the page and in a modal. */
+function pinForm() {
+  const len = lock.pinLength();
+  const wait = lock.waitSeconds();
+  return `<form class="pin-form" autocomplete="off">
+    <label class="sr-only" for="pin-in">Diary PIN</label>
+    <input id="pin-in" class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" data-key="pin" ${wait ? 'disabled' : ''} autocomplete="off">
+    <div class="pin-dots" aria-hidden="true">${Array.from({ length: len }, () => '<i></i>').join('')}</div>
+    <p class="pin-msg" aria-live="polite">${wait ? `Too many tries. Wait ${wait} seconds.` : 'Type your PIN.'}</p>
+    <div class="pin-pad">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="pin-key" data-pin-key="${n}" data-v="${n}">${n}</button>`).join('')}
+      <span></span>
+      <button type="button" class="pin-key" data-pin-key="0" data-v="0">0</button>
+      <button type="button" class="pin-key pin-del" data-pin-key="del" data-v="del" aria-label="Delete">⌫</button>
+    </div>
+  </form>`;
+}
+
+/** Make a PIN pad work. onOpen runs once the right PIN is in. */
+export function wirePin(box, onOpen) {
+  const inp = box.querySelector('.pin-input');
+  const msg = box.querySelector('.pin-msg');
+  const form = box.querySelector('.pin-form');
+  if (!inp) return;
+  let busy = false;
+  const paint = () => box.querySelectorAll('.pin-dots i').forEach((d, i) => d.classList.toggle('on', i < inp.value.length));
+  const waitThenRetry = () => {
+    inp.disabled = true;
+    const tick = setInterval(() => {
+      if (!document.contains(inp)) { clearInterval(tick); return; }
+      const w = lock.waitSeconds();
+      if (w) { msg.textContent = `Too many tries. Wait ${w} seconds.`; return; }
+      clearInterval(tick);
+      inp.disabled = false;
+      msg.textContent = 'Type your PIN.';
+      if (matchMedia('(pointer: fine)').matches) inp.focus();
+    }, 500);
+  };
+  const attempt = async () => {
+    if (busy) return;
+    busy = true;
+    const r = await lock.unlock(inp.value);
+    busy = false;
+    if (r === 'ok') { onOpen(); return; }
+    inp.value = '';
+    paint();
+    form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+    if (lock.waitSeconds()) waitThenRetry();
+    else { msg.textContent = 'That is not it. Try again.'; inp.focus({ preventScroll: true }); }
+  };
+  const typed = () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 8);
+    paint();
+    if (inp.value.length >= lock.pinLength()) attempt();
+  };
+  box.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-pin-key]');
+    if (!k || inp.disabled) return;
+    e.preventDefault();
+    const v = k.dataset.pinKey;
+    inp.value = v === 'del' ? inp.value.slice(0, -1) : inp.value + v;
+    typed();
+  });
+  inp.addEventListener('input', typed);
+  form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
+  if (lock.waitSeconds()) waitThenRetry();
+  // A real keyboard types straight in; on a touch screen the keypad is the keyboard.
+  else if (matchMedia('(pointer: fine)').matches) inp.focus({ preventScroll: true });
+  paint();
+}
+
+/** Ask for the PIN in a modal, from outside the diary. Resolves true once it is open. */
+export function askPin() {
+  return new Promise((resolve) => {
+    let ok = false;
+    modal({
+      title: 'Unlock the diary',
+      body: `<div class="pin-modal">${pinForm()}</div>`,
+      onMount: (m, close) => wirePin(m, () => { ok = true; close(); }),
+      onClose: () => resolve(ok),
+    });
+  });
+}
+
+function lockScreen() {
+  return `<section class="diary is-locked">
+    <div class="lock-page paper">
+      <span class="lock-badge" aria-hidden="true">${PADLOCK}</span>
+      <p class="eyebrow">Dear diary</p>
+      <h1 class="h-serif lock-title">Locked, <em>for your eyes only</em></h1>
+      ${pinForm()}
+      <p class="hint">Forgot it? <a class="link" href="#/settings/lock">Settings → Diary lock</a></p>
+    </div>
+  </section>`;
+}
+
 export function render(ctx) {
+  if (lock.isLocked()) return lockScreen();
   const s = ctx.s;
   const day = dayOf(ctx);
   const isToday = day === ctx.today;
@@ -75,6 +176,7 @@ export function render(ctx) {
       ${help('One page a day. It saves as you type and never leaves this browser (it is in your backup when you export). Undo never touches it. On the right: what the planner saw you do that day.')}
       <h1 class="h-display">Dear <em>diary</em></h1>
       <div class="head-actions">
+        ${lock.hasLock() ? `<button type="button" class="btn ghost sm lock-now" data-act="lock-now">${PADLOCK} Lock</button>` : `<a class="btn ghost sm lock-now" href="#/settings/lock">${PADLOCK} Add a PIN</a>`}
         <div class="day-nav">
           <a class="icon-btn" href="#/diary/${addDays(day, -1)}" aria-label="The day before">${ICON.left}</a>
           ${isToday ? '<span class="chip on">Tonight</span>' : '<a class="chip" href="#/diary">Back to tonight</a>'}
@@ -145,7 +247,7 @@ function moodMonth(day, today) {
   return `<div class="paper dp-month">
     <h2 class="h-serif sm">${esc(MONTHS[m])}, <em>in moods</em></h2>
     <div class="dm-grid" role="list">
-      ${DAYS_SHORT.map((w) => `<span class="dm-w" aria-hidden="true">${w[0]}</span>`).join('')}
+      ${weekOrder().map((w) => `<span class="dm-w" aria-hidden="true">${w[0]}</span>`).join('')}
       ${cells.map((c) => {
         const other = parseISO(c).getMonth() !== m;
         if (other) return '<span class="dm-cell other" aria-hidden="true"></span>';
@@ -209,6 +311,12 @@ export const input = {
 };
 
 export const act = {
+  'lock-now'(el, e, ctx) {
+    store.flushSave();
+    lock.lockNow();
+    ctx.rerender();
+    toast('Diary locked.');
+  },
   mood(el, e, ctx) {
     const day = dayOf(ctx);
     const v = Number(el.dataset.v);
@@ -253,13 +361,17 @@ export const act = {
   },
 };
 
-export function mount(root) {
+export function mount(root, ctx) {
+  const page = root.querySelector('.lock-page');
+  if (page) { wirePin(page, () => ctx.rerender()); return; }
+  lock.stillHere();
   const ta = root.querySelector('.dp-text');
   if (ta) grow(ta);
 }
 
 export function leave() {
   store.flushSave();
+  lock.stepAway();
 }
 
 /** For Today and Future Me: a short line about this day's page. */

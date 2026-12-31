@@ -4,7 +4,8 @@ import { esc, attr, pickFile, toast, confirmBox, download } from '../ui.js';
 import { ICON } from '../art.js';
 import { mediaCache, putMedia, delMedia, clearMedia, fileToDataURL, resizeImage, halftone, allMedia } from '../media.js';
 import { testOllama } from '../ollama.js';
-import { startOfWeek, fmtShort } from '../dates.js';
+import * as lock from '../lock.js';
+import { fmtShort, fmtLong, DAYS, parseISO } from '../dates.js';
 
 export const title = 'Settings';
 
@@ -18,7 +19,7 @@ export function render(ctx) {
   return `<section class="settings">
     <header class="view-head">
       <h1 class="h-display">Settings</h1>
-      <p class="h-sub">No account. No subscription. Everything lives in this browser, on this device.</p>
+      <p class="h-sub">No account. No subscription. Everything lives in this browser, on this device. <a class="link" href="#/settings/about">About Untangle</a></p>
     </header>
 
     <div class="settings-grid">
@@ -51,11 +52,15 @@ export function render(ctx) {
         <label class="menu-label" for="st-title">Name</label>
         <input id="st-title" class="field" data-change="season-title" value="${attr(s.season.title)}" maxlength="40">
         <div class="row">
-          <label class="menu-label">Starts (a Monday) <input type="date" class="field sm" data-change="season-start" value="${attr(s.season.start)}"></label>
+          <label class="menu-label">Starts <input type="date" class="field sm" data-change="season-start" value="${attr(s.season.start)}"></label>
           <label class="menu-label">Weeks <input type="number" class="field sm" min="1" max="52" data-change="season-weeks" value="${s.season.weeks}"></label>
         </div>
-        <p class="hint">Ends ${esc(fmtShort(store.seasonEnd()))}. Twelve weeks is long enough to matter and short enough to feel the deadline.</p>
+        <label class="menu-label" for="st-ws">Each week starts on</label>
+        <select id="st-ws" class="field sm" data-change="week-start">${weekStartOptions(s)}</select>
+        <p class="hint">Starts ${esc(fmtLong(s.season.start))}, ends ${esc(fmtShort(store.seasonEnd()))}. Any day works. Twelve weeks is long enough to matter and short enough to feel the deadline.</p>
       </section>
+
+      ${lockCard()}
 
       <section class="paper set-card wide">
         <h2 class="h-serif sm">Goals</h2>
@@ -107,10 +112,116 @@ export function render(ctx) {
           : installable ? '<p class="modal-text">Install it like a normal app: its own window, a dock icon, and it works offline.</p><button type="button" class="btn red sm" data-act="install">Install Untangle</button>'
           : `<p class="modal-text">It works offline once opened. To install it:</p>
             <ul class="hint-list"><li><b>Chrome or Edge:</b> the install icon at the right of the address bar.</li><li><b>Safari on Mac:</b> File → Add to Dock.</li><li><b>iPhone or iPad:</b> Share → Add to Home Screen.</li></ul>`}
-        <p class="hint">Untangle is free and open source. Version 1.0.</p>
       </section>
+
+      ${about()}
     </div>
   </section>`;
+}
+
+const pinField = (name, label, auto = 'off') => `<label class="menu-label">${label}<input class="field sm pin-field" name="${name}" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="${auto}" required></label>`;
+const relockSelect = (cur, attrs = '') => `<select class="field sm" ${attrs}>${lock.RELOCK.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+
+function lockCard() {
+  const on = lock.hasLock();
+  const note = '<p class="hint">The lock keeps the diary away from anyone else using this device. It is not encryption: the pages are still in this browser\'s storage and in backups you export, so keep those somewhere private.</p>';
+  if (!lock.canLock()) {
+    return `<section class="paper set-card lock-card" id="lock"><h2 class="h-serif sm">Diary lock</h2>
+      <p class="modal-text">A PIN needs a secure page. Open Untangle from its https address to set one.</p></section>`;
+  }
+  if (!on) {
+    return `<section class="paper set-card lock-card" id="lock">
+      <h2 class="h-serif sm">Diary lock</h2>
+      <p class="modal-text">Put a PIN on the diary. Today, Find and Future Me stop showing what is in it until you unlock it.</p>
+      <form data-form="pin-set" class="stack-sm" autocomplete="off">
+        <div class="row">${pinField('pin', 'New PIN, 4 to 8 digits', 'new-password')}${pinField('again', 'Once more', 'new-password')}</div>
+        <label class="menu-label">Lock again${relockSelect('leave', 'name="relock"')}</label>
+        <button class="btn red sm">Lock the diary</button>
+      </form>
+      ${note}
+    </section>`;
+  }
+  return `<section class="paper set-card lock-card" id="lock">
+    <h2 class="h-serif sm">Diary lock <span class="chip on">On</span></h2>
+    <p class="modal-text">The diary is locked with a ${lock.pinLength()}-digit PIN.</p>
+    <label class="menu-label">Lock again${relockSelect(lock.relockMode(), 'data-change="relock"')}</label>
+    <details class="lock-more">
+      <summary>Change the PIN</summary>
+      <form data-form="pin-change" class="stack-sm" autocomplete="off">
+        ${pinField('old', 'Current PIN', 'current-password')}
+        <div class="row">${pinField('pin', 'New PIN', 'new-password')}${pinField('again', 'Once more', 'new-password')}</div>
+        <button class="btn red sm">Change PIN</button>
+      </form>
+    </details>
+    <details class="lock-more">
+      <summary>Remove the lock</summary>
+      <form data-form="pin-remove" class="stack-sm" autocomplete="off">
+        ${pinField('old', 'Current PIN', 'current-password')}
+        <button class="btn ghost sm">Remove the lock</button>
+      </form>
+    </details>
+    <p class="hint">Forgot it? <button type="button" class="link danger-text" data-act="pin-forgot">Erase the diary and remove the lock</button></p>
+    ${note}
+  </section>`;
+}
+
+async function pinOK(form, data, { needOld = false, needNew = true } = {}) {
+  const say = (t) => { toast(t); return false; };
+  if (needOld) {
+    if (lock.waitSeconds()) return say(`Too many tries. Wait ${lock.waitSeconds()} seconds.`);
+    if ((await lock.unlock(String(data.old || ''))) !== 'ok') { form.querySelector('[name="old"]').value = ''; return say('That is not the current PIN.'); }
+  }
+  if (needNew) {
+    if (!lock.validPin(data.pin)) return say('A PIN is 4 to 8 digits.');
+    if (data.pin !== data.again) return say('The two PINs are different. Try again.');
+  }
+  return true;
+}
+
+const REPO = 'https://github.com/khushipatwa23/untangle';
+
+function about() {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const key = mac ? '⌘' : 'Ctrl ';
+  return `<section class="paper set-card wide about" id="about">
+    <div class="about-main">
+      <p class="eyebrow">About</p>
+      <h2 class="h-display about-title">Untangle</h2>
+      <p class="about-lede">A planner for twelve-week seasons. Empty your head, sort the pile into goals, untangle each goal into steps you can start today, and get an honest answer about whether the date is realistic.</p>
+      <p class="modal-text">It was made so planning never needs a subscription: no account, no AI service, nothing to pay for. The sorting, untangling and reality checks are small rules that run in your browser and learn from how you file things.</p>
+      <p class="about-version"><span class="chip on">Version ${esc(store.APP_VERSION)}</span> <span class="hint">Free and open source, MIT licence. Made by Khushi Patwa.</span></p>
+      <div class="about-links">
+        <a class="btn sm" href="${REPO}" target="_blank" rel="noopener">Source code</a>
+        <a class="btn ghost sm" href="${REPO}/issues" target="_blank" rel="noopener">Report a problem</a>
+        <a class="btn ghost sm" href="${REPO}#readme" target="_blank" rel="noopener">How it works</a>
+      </div>
+    </div>
+    <div class="about-side">
+      <h3 class="h-label">Your privacy</h3>
+      <ul class="about-list">
+        <li>Everything you write stays in this browser, on this device.</li>
+        <li>No account, no tracking, no ads, no analytics.</li>
+        <li>After the first visit it works with no connection at all.</li>
+        <li>The only optional outside call is to Ollama, on your own computer, if you turn it on.</li>
+      </ul>
+      <h3 class="h-label">Shortcuts</h3>
+      <ul class="about-list keys">
+        <li><kbd>${key}K</kbd> Find anything</li>
+        <li><kbd>${key}Z</kbd> Undo</li>
+      </ul>
+      <h3 class="h-label">Thanks to</h3>
+      <p class="hint">Type by Anton, Instrument Serif and DM Sans, under the SIL Open Font License.</p>
+    </div>
+  </section>`;
+}
+
+// DAYS runs Monday … Sunday; settings store JS day numbers (0 = Sunday).
+const jsDay = (i) => (i + 1) % 7;
+function weekStartOptions(s) {
+  const cur = String(s.settings.weekStart ?? 'season');
+  const seasonDay = DAYS[(parseISO(s.season.start).getDay() + 6) % 7];
+  return [`<option value="season" ${cur === 'season' ? 'selected' : ''}>The season's day (${esc(seasonDay)})</option>`,
+    ...DAYS.map((d, i) => `<option value="${jsDay(i)}" ${cur === String(jsDay(i)) ? 'selected' : ''}>${d}</option>`)].join('');
 }
 
 function hours(cur, a, b) {
@@ -119,7 +230,34 @@ function hours(cur, a, b) {
   return out;
 }
 
+export const forms = {
+  async 'pin-set'(form, data) {
+    if (!(await pinOK(form, data))) return;
+    await lock.setPin(data.pin, data.relock || 'leave');
+    toast('Diary locked. Remember the PIN: it cannot be recovered.');
+  },
+  async 'pin-change'(form, data) {
+    if (!(await pinOK(form, data, { needOld: true }))) return;
+    await lock.setPin(data.pin);
+    toast('PIN changed.');
+  },
+  async 'pin-remove'(form, data) {
+    if (!(await pinOK(form, data, { needOld: true, needNew: false }))) return;
+    lock.removeLock();
+    toast('The diary lock is off.');
+  },
+};
+
 export const act = {
+  async 'pin-forgot'() {
+    const n = Object.keys(store.S().diary).length;
+    if (!(await confirmBox(`Without the PIN the only way in is to start the diary again. This erases all ${n} diary ${n === 1 ? 'page' : 'pages'} and their photos, then removes the lock. Your plans stay.`, { yes: 'Erase the diary', danger: true }))) return;
+    const photos = Object.values(store.S().diary).map((e) => e.photo).filter(Boolean);
+    for (const k of photos) await delMedia(k);
+    store.commit((s) => { s.diary = {}; }, { undo: false });
+    lock.removeLock();
+    toast('Diary erased and unlocked.');
+  },
   theme(el) { store.setSetting((st) => { st.theme = el.dataset.v; }); },
   async photo(el, e, ctx) {
     const file = await pickFile('image/*');
@@ -202,6 +340,7 @@ export const act = {
 };
 
 export const change = {
+  relock(el) { lock.setRelock(el.value); },
   name(el) { store.commit((s) => { s.profile.name = el.value.trim(); }); },
   hour(el) {
     const v = Number(el.value);
@@ -211,7 +350,8 @@ export const change = {
     });
   },
   'season-title'(el) { const v = el.value.trim(); if (v) store.commit((s) => { s.season.title = v; }); },
-  'season-start'(el) { if (el.value) store.commit((s) => { s.season.start = startOfWeek(el.value); }); },
+  'season-start'(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) store.commit((s) => { s.season.start = el.value; }); },
+  'week-start'(el) { store.setSetting((st) => { st.weekStart = el.value === 'season' ? 'season' : Number(el.value); }); },
   'season-weeks'(el) {
     const n = Math.round(Number(el.value));
     if (n >= 1 && n <= 52) store.commit((s) => { s.season.weeks = n; });

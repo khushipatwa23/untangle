@@ -4,12 +4,14 @@ import { loadAllMedia, mediaCache, defaultArt } from './media.js';
 import { initDrag, popover, closePopover, esc, toast } from './ui.js';
 import { dockIcon, ICON } from './art.js';
 import { openItemMenu, openHabitMenu, openMetric, stamp } from './components.js';
+import * as lock from './lock.js';
 
 import * as today from './views/today.js';
 import * as diary from './views/diary.js';
 import * as week from './views/week.js';
 import * as month from './views/month.js';
 import * as season from './views/season.js';
+import * as recap from './views/recap.js';
 import * as goal from './views/goal.js';
 import * as dump from './views/dump.js';
 import * as sort from './views/sort.js';
@@ -20,9 +22,9 @@ import * as settings from './views/settings.js';
 import * as find from './views/find.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, diary, week, month, season, goal, dump, sort, inbox, cases, future, settings, find, welcome };
+const VIEWS = { today, diary, week, month, season, recap, goal, dump, sort, inbox, cases, future, settings, find, welcome };
 const DOCK = [
-  ['find', 'Find'], ['today', 'Today'], ['diary', 'Diary'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'],
+  ['find', 'Find'], ['today', 'Today'], ['diary', 'Diary'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'], ['recap', 'Recap'],
   ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'], ['settings', 'Settings'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
@@ -48,9 +50,21 @@ export function go(path) {
 
 const ctx = () => ({ s: store.S(), args: route.args, today: todayISO(), go, rerender: render });
 
+function applyTheme() {
+  const th = store.themeById(store.S().settings.theme);
+  const html = document.documentElement;
+  html.dataset.theme = th.id;
+  html.dataset.tone = th.dark ? 'dark' : 'light';
+  // The phone's status bar and the installed app's title bar follow the page colour.
+  const bg = getComputedStyle(html).getPropertyValue('--bg').trim();
+  if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+}
+
+const themeDots = (s, attr) => store.THEMES.map((th) => `<button type="button" class="dot ${s.settings.theme === th.id ? 'on' : ''}" style="--c:${th.swatch}" ${attr}="${th.id}" aria-label="${th.name} theme" aria-pressed="${s.settings.theme === th.id}"></button>`).join('');
+
 function render() {
   const s = store.S();
-  document.documentElement.dataset.theme = s.settings.theme;
+  applyTheme();
   if (!s.onboarded && !['welcome', 'settings'].includes(route.name)) {
     route = { name: 'welcome', args: [] };
     history.replaceState(null, '', '#/welcome');
@@ -110,9 +124,8 @@ function chrome(name) {
     <div class="top-right">
       ${s.sample ? '<a class="sample-badge" href="#/welcome" data-act-global="own">Sample season · <b>start yours</b></a>' : ''}
       <button type="button" class="icon-btn" data-global="undo" ${store.canUndo() ? '' : 'disabled'} aria-label="Undo" title="Undo (⌘Z)">${ICON.undo}</button>
-      <div class="theme-dots" role="group" aria-label="Theme">
-        ${store.THEMES.map((th) => `<button type="button" class="dot ${s.settings.theme === th.id ? 'on' : ''}" style="--c:${th.swatch}" data-global="theme" data-v="${th.id}" aria-label="${th.name} theme" aria-pressed="${s.settings.theme === th.id}"></button>`).join('')}
-      </div>
+      <div class="theme-dots" role="group" aria-label="Theme">${themeDots(s, 'data-global="theme" data-v')}</div>
+      <button type="button" class="dot theme-pick" style="--c:${store.themeById(s.settings.theme).swatch}" data-global="palette" aria-label="Colours" aria-haspopup="true"></button>
     </div>`;
 
   if (!s.onboarded) { dockEl.innerHTML = ''; dockEl.hidden = true; return; }
@@ -189,6 +202,17 @@ topEl.addEventListener('click', (e) => {
   if (!el) return;
   if (el.dataset.global === 'undo') { if (store.undo()) toast('Undone'); }
   if (el.dataset.global === 'theme') store.setSetting((st) => { st.theme = el.dataset.v; });
+  if (el.dataset.global === 'palette') {
+    popover(el, `<div class="theme-pop" role="group" aria-label="Theme">${themeDots(store.S(), 'data-pop-theme')}</div>`, { className: 'pop-themes' });
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.popover [data-pop-theme]');
+  if (!el) return;
+  const id = el.dataset.popTheme;
+  store.setSetting((st) => { st.theme = id; });
+  closePopover();
 });
 
 topEl.addEventListener('click', (e) => {
@@ -226,6 +250,11 @@ initDrag(document.body, {
 
 /* -------------------------------------------------------------- boot */
 
+window.addEventListener('diarylock', () => { closePopover(); render(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && currentName === 'diary' && !lock.isLocked()) lock.stillHere();
+});
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   window.__installPrompt = e;
@@ -234,15 +263,15 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 async function boot() {
   store.load();
-  document.documentElement.dataset.theme = store.S().settings.theme;
+  applyTheme();
   await loadAllMedia();
   try { mediaCache.set('_default', await defaultArt()); } catch { /* canvas blocked */ }
   store.subscribe(render);
   window.addEventListener('hashchange', () => {
     route = parseRoute();
     closePopover();
-    render();
     window.scrollTo(0, 0);
+    render(); // after the scroll, so a view can scroll to a section in mount()
   });
   render();
   document.body.classList.add('ready');

@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app so it opens with no connection.
 // Bump VERSION whenever files change so returning visitors get the update.
-const VERSION = 'untangle-v1.2.0';
+const VERSION = 'untangle-v1.3.0';
 const FILES = [
   './',
   'index.html',
@@ -15,11 +15,13 @@ const FILES = [
   'js/media.js',
   'js/components.js',
   'js/ollama.js',
+  'js/lock.js',
   'js/views/today.js',
   'js/views/diary.js',
   'js/views/week.js',
   'js/views/month.js',
   'js/views/season.js',
+  'js/views/recap.js',
   'js/views/goal.js',
   'js/views/dump.js',
   'js/views/sort.js',

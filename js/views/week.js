@@ -1,6 +1,6 @@
 import * as store from '../store.js';
 import { pill, help, addForm } from '../components.js';
-import { weekDays, addDays, fmtRange, DAYS_SHORT, DAYS, parseISO, numberWord, startOfWeek, fmtDay } from '../dates.js';
+import { weekDays, addDays, fmtRange, DAYS_SHORT, DAYS, parseISO, numberWord, startOfWeek, fmtDay, weekdayIndex } from '../dates.js';
 import { esc, attr } from '../ui.js';
 import { ICON } from '../art.js';
 
@@ -45,16 +45,16 @@ export function render(ctx) {
       </aside>
 
       <div class="days" data-hscroll data-scroll="days">
-        ${days.map((d, idx) => {
+        ${days.map((d) => {
           const list = live.filter((i) => i.day === d).sort(order);
           const open = list.filter((i) => !i.done).length;
           return `<div class="paper day-col ${d === ctx.today ? 'is-today' : ''}" data-drop="day:${d}">
             <a class="day-top" href="#/today/${d}" aria-label="Open ${attr(fmtDay(d))}">
-              <span class="day-name">${DAYS_SHORT[idx]}</span><span class="day-num">${parseISO(d).getDate()}</span>
+              <span class="day-name">${DAYS_SHORT[weekdayIndex(d)]}</span><span class="day-num">${parseISO(d).getDate()}</span>
               ${open ? `<span class="count">${open}</span>` : ''}
             </a>
             <div class="stack-sm">${list.map((i) => pill(i, { meta: ['time'], compact: true })).join('')}</div>
-            ${addForm('add-day', `Add to ${DAYS[idx]}`, `data-day="${d}"`, `add-day-${d}`)}
+            ${addForm('add-day', `Add to ${DAYS[weekdayIndex(d)]}`, `data-day="${d}"`, `add-day-${d}`)}
           </div>`;
         }).join('')}
       </div>
@@ -63,7 +63,7 @@ export function render(ctx) {
     ${habits.length ? `<div class="paper habit-table-wrap" data-hscroll>
       <table class="habit-table">
         <caption class="h-label">Habits this week</caption>
-        <thead><tr><th scope="col">Habit</th>${days.map((d, i) => `<th scope="col" class="${d === ctx.today ? 'is-today' : ''}">${DAYS_SHORT[i]} <small>${parseISO(d).getDate()}</small></th>`).join('')}<th scope="col">Week</th></tr></thead>
+        <thead><tr><th scope="col">Habit</th>${days.map((d) => `<th scope="col" class="${d === ctx.today ? 'is-today' : ''}">${DAYS_SHORT[weekdayIndex(d)]} <small>${parseISO(d).getDate()}</small></th>`).join('')}<th scope="col">Week</th></tr></thead>
         <tbody>${habits.map((h) => {
           const n2 = days.filter((d) => h.log[d]).length;
           return `<tr><th scope="row">${esc(h.text)}</th>${days.map((d) => `<td><button type="button" class="ck ck-sq ${d > ctx.today ? 'is-future' : ''}" data-act="habit" data-id="${h.id}" data-day="${d}" aria-pressed="${!!h.log[d]}" aria-label="${attr(h.text)} on ${attr(fmtDay(d))}">${ICON.check}</button></td>`).join('')}<td class="num">${n2}/7</td></tr>`;

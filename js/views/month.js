@@ -1,6 +1,6 @@
 import * as store from '../store.js';
 import { help } from '../components.js';
-import { MONTHS, monthGrid, DAYS_SHORT, parseISO, iso } from '../dates.js';
+import { MONTHS, monthGrid, weekOrder, parseISO, iso } from '../dates.js';
 import { esc, attr, pickFile, toast } from '../ui.js';
 import { ICON, STICKERS, stickerSVG, WORDS, wordHTML, TAPES, tapeHTML, lettersHTML, PAPERS, COVERS, coverHTML } from '../art.js';
 import { mediaCache, putMedia, fileToDataURL, resizeImage } from '../media.js';
@@ -68,7 +68,7 @@ export function render(ctx) {
       <div class="month-canvas paper-${esc(decor.paper || 'plain')}" data-canvas>
         <div class="month-cover">${coverHTML(decor)}</div>
         <div class="cal" role="grid" aria-label="${MONTHS[m - 1]} ${y}">
-          <div class="cal-row cal-head" role="row">${DAYS_SHORT.map((d) => `<span role="columnheader">${d}</span>`).join('')}</div>
+          <div class="cal-row cal-head" role="row">${weekOrder().map((d) => `<span role="columnheader">${d}</span>`).join('')}</div>
           ${grid.map((week) => `<div class="cal-row" role="row">${week.map((d) => {
             const inMonth = parseISO(d).getMonth() === m - 1;
             const items = live.filter((i) => i.day === d);

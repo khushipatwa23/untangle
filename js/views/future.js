@@ -6,6 +6,7 @@ import { ICON } from '../art.js';
 import { realityCheck, velocity, tokenize } from '../brain.js';
 import { verdictStamp } from './season.js';
 import { moodInsight } from './diary.js';
+import { isLocked } from '../lock.js';
 
 export const title = 'Future Me';
 
@@ -24,7 +25,7 @@ export function render(ctx) {
   const letters = [...s.letters].sort((a, b) => a.opensOn.localeCompare(b.opensOn));
   const end = store.seasonEnd();
   const name = s.profile.name ? `, ${esc(s.profile.name)}` : '';
-  const mood = moodInsight(s, ctx.today);
+  const mood = isLocked() ? null : moodInsight(s, ctx.today);
   const r1 = (x) => (Math.round(x * 10) / 10).toString();
 
   return `<section class="future">

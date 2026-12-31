@@ -3,6 +3,7 @@ import { pill } from '../components.js';
 import { esc, attr } from '../ui.js';
 import { normalize } from '../brain.js';
 import { fmtShort } from '../dates.js';
+import { isLocked } from '../lock.js';
 
 export const title = 'Find';
 
@@ -16,14 +17,15 @@ export function render() {
   const goals = n ? s.goals.filter((g) => hit(`${g.title} ${g.short}`)) : [];
   const habits = n ? store.activeHabits().filter((h) => hit(h.text)) : [];
   const letters = n ? s.letters.filter((l) => l.opensOn <= store.today() && hit(l.body)) : [];
-  const pages = n ? Object.entries(s.diary).filter(([, e]) => hit(e.text || '')).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30) : [];
+  const locked = isLocked();
+  const pages = n && !locked ? Object.entries(s.diary).filter(([, e]) => hit(e.text || '')).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30) : [];
   const total = items.length + goals.length + habits.length + letters.length + pages.length;
   const group = (label, html) => (html ? `<h2 class="h-label">${label}</h2>${html}` : '');
   return `<section class="find">
     <header class="view-head"><h1 class="h-serif">Find <em>anything</em></h1></header>
     <div class="find-box paper">
       <input type="search" class="field find-input" data-input="q" data-key="find" value="${attr(q)}" placeholder="Search tasks, ideas, notes, goals, diary…" aria-label="Search" autofocus>
-      <span class="hint">${n ? `${total} found` : 'Tip: press ⌘K or Ctrl K anywhere'}</span>
+      <span class="hint">${n ? `${total} found${locked ? ' · the diary is locked, so it is not searched' : ''}` : 'Tip: press ⌘K or Ctrl K anywhere'}</span>
     </div>
     <div class="paper find-results" aria-live="polite">
       ${n ? (total ? `

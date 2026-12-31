@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classify, parseWhen, parseGoal, trainGoalModel, suggestGoal, sortThoughts,
-  untangle, realityCheck, findDuplicate, splitThought, splitBlob, stem,
+  untangle, realityCheck, findDuplicate, splitThought, splitBlob, stem, triage,
 } from '../js/brain.js';
-import { addDays, monthGrid, startOfWeek } from '../js/dates.js';
+import { addDays, monthGrid, startOfWeek, setWeekStart, weekOrder } from '../js/dates.js';
 
 const TODAY = '2027-02-03'; // a Wednesday
 
@@ -196,4 +196,56 @@ test('month grid starts on Monday and covers the month', () => {
   assert.equal(g[0][0], '2027-02-01');
   assert.equal(g.length, 4);
   assert.equal(startOfWeek('2027-02-07'), '2027-02-01');
+});
+
+test('weeks can start on any day', () => {
+  try {
+    setWeekStart(4); // Thursday
+    assert.equal(startOfWeek('2027-02-03'), '2027-01-28'); // a Wednesday belongs to the week from Thursday 28 Jan
+    assert.equal(startOfWeek('2027-02-04'), '2027-02-04');
+    assert.deepEqual(weekOrder(), ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed']);
+    assert.equal(monthGrid(2027, 1)[0][0], '2027-01-28');
+    assert.equal(parseWhen('Plan the stall next week', TODAY).day, '2027-02-04');
+    assert.equal(parseWhen('Send samples next Friday', TODAY).day, '2027-02-05');
+    assert.equal(parseWhen('Send samples Friday', TODAY).day, '2027-02-05');
+    setWeekStart(0); // Sunday
+    assert.equal(startOfWeek('2027-02-06'), '2027-01-31');
+    assert.equal(parseWhen('Call the bank next week', TODAY).day, '2027-02-07');
+    assert.equal(monthGrid(2027, 1)[0][0], '2027-01-31');
+  } finally {
+    setWeekStart(1);
+  }
+});
+
+test('triage ranks what to do first, critical to low', () => {
+  const T = TODAY;
+  const it = (text, extra = {}) => ({ id: text, text, type: 'task', sorted: true, done: false, trashed: false, lane: 'next', day: null, flag: null, goalId: null, createdAt: `${addDays(T, -10)}T09:00:00.000Z`, ...extra });
+  const items = [
+    it('Call the bank', { day: addDays(T, -2), lane: 'week' }),
+    it('Print the labels', { day: T, lane: 'week' }),
+    it('Book the lessons', { day: addDays(T, 1), lane: 'week' }),
+    it('Fix the sign', { flag: 'red' }),
+    it('Plan the stall', { lane: 'week', goalId: 'shop' }),
+    it('Read about pricing'),
+    it('Someday thing', { lane: 'later' }),
+    it('Far away', { day: addDays(T, 20) }),
+    it('Done already', { day: T, done: true }),
+    it('A good idea', { type: 'idea' }),
+    it('Lunch', { type: 'event', day: T }),
+  ];
+  const goals = [{ id: 'shop', short: '1,000 dollars', deadline: addDays(T, 30) }];
+  const r = triage(items, { today: T, goals, checks: { shop: { verdict: 'delusional' } } });
+  const lv = Object.fromEntries(r.map((x) => [x.item.id, x.level]));
+  assert.deepEqual(r.map((x) => x.item.id), ['Call the bank', 'Print the labels', 'Book the lessons', 'Fix the sign', 'Plan the stall', 'Read about pricing']);
+  assert.equal(lv['Call the bank'], 'critical');
+  assert.equal(lv['Print the labels'], 'critical');
+  assert.equal(lv['Book the lessons'], 'high');
+  assert.equal(lv['Fix the sign'], 'high');
+  assert.equal(lv['Plan the stall'], 'high'); // its goal is behind
+  assert.equal(lv['Read about pricing'], 'low');
+  assert.match(r[0].reason, /2 days late/);
+  // a goal due in two days makes its steps critical
+  const r2 = triage([it('Send the invoice', { goalId: 'shop' })], { today: T, goals: [{ id: 'shop', short: 'shop', deadline: addDays(T, 2) }], checks: {} });
+  assert.equal(r2[0].level, 'critical');
+  assert.match(r2[0].reason, /due in 2 days/);
 });

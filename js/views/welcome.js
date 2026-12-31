@@ -1,7 +1,7 @@
 import * as store from '../store.js';
 import { esc, toast } from '../ui.js';
 import { parseGoal } from '../brain.js';
-import { fmtShort, addDays, startOfWeek } from '../dates.js';
+import { fmtShort, addDays } from '../dates.js';
 import { stickerSVG } from '../art.js';
 
 export const title = 'Welcome';
@@ -9,7 +9,7 @@ export const title = 'Welcome';
 const EXAMPLES = ['Make my first $1,000 by 28 March', 'Take 24 Spanish lessons', 'Run 10 km without stopping'];
 
 export function render(ctx) {
-  const end = addDays(startOfWeek(ctx.today), 83);
+  const end = addDays(ctx.today, 83);
   return `<section class="welcome">
     <div class="welcome-art" aria-hidden="true">
       <span class="wa wa1">${stickerSVG('star')}</span><span class="wa wa2">${stickerSVG('heart')}</span>
@@ -46,7 +46,7 @@ export const input = {
     const v = el.value.trim();
     if (!out) return;
     if (!v) { out.textContent = ''; return; }
-    const end = addDays(startOfWeek(store.today()), 83);
+    const end = addDays(store.today(), 83);
     const p = parseGoal(v, store.today(), end);
     out.innerHTML = `I read: ${p.target != null ? `counting <b>${esc(p.short)}</b>, ` : ''}by <b>${esc(fmtShort(p.deadline))}</b>.`;
   },

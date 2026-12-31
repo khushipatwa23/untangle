@@ -1,10 +1,12 @@
 // All state lives here, in this browser's localStorage. Photos live in IndexedDB (media.js).
 
-import { todayISO, startOfWeek, addDays, diffDays } from './dates.js';
+import { todayISO, addDays, diffDays, parseISO, setWeekStart } from './dates.js';
 import { classify, parseGoal, parseWhen } from './brain.js';
 
 const KEY = 'untangle:v1';
 export const VERSION = 1;
+/** The app's version. Keep in step with VERSION in sw.js. */
+export const APP_VERSION = '1.3.0';
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 const nowISO = () => new Date().toISOString();
@@ -15,8 +17,14 @@ export const THEMES = [
   { id: 'butter', name: 'Butter', swatch: '#f3e08a' },
   { id: 'lilac', name: 'Lilac', swatch: '#cdbdf0' },
   { id: 'mint', name: 'Mint', swatch: '#bfe3d0' },
-  { id: 'night', name: 'Night', swatch: '#24161c' },
+  { id: 'beige', name: 'Beige', swatch: '#e6d8c1' },
+  { id: 'peach', name: 'Peach', swatch: '#f6c4a6' },
+  { id: 'sage', name: 'Sage', swatch: '#c5cfb5' },
+  { id: 'sky', name: 'Sky', swatch: '#bcd4ec' },
+  { id: 'night', name: 'Night', swatch: '#24161c', dark: true },
+  { id: 'cocoa', name: 'Cocoa', swatch: '#3a2b22', dark: true },
 ];
+export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 
 export function blank(today = todayISO()) {
   return {
@@ -25,7 +33,7 @@ export function blank(today = todayISO()) {
     onboarded: false,
     sample: false,
     profile: { name: '', photo: null },
-    season: { title: 'My twelve weeks', start: startOfWeek(today), weeks: 12 },
+    season: { title: 'My twelve weeks', start: today, weeks: 12 },
     goals: [],
     items: [],
     habits: [],
@@ -37,6 +45,9 @@ export function blank(today = todayISO()) {
       theme: 'rose',
       dayStart: 8,
       dayEnd: 20,
+      // 'season' = weeks start on the season's first day; or 0 (Sunday) … 6 (Saturday).
+      weekStart: 'season',
+      diaryLock: null,
       ollama: { on: false, url: 'http://localhost:11434', model: 'llama3.2' },
     },
   };
@@ -56,6 +67,14 @@ let state = null;
 let undoStack = [];
 const subs = new Set();
 
+/** The day weeks start on (0 = Sunday … 6 = Saturday). */
+export function weekStartOf(st = state) {
+  const w = st?.settings?.weekStart;
+  if (w === 'season' || w == null || w === '') return parseISO(st?.season?.start || todayISO()).getDay();
+  return Number(w);
+}
+const syncWeek = () => setWeekStart(weekStartOf(state));
+
 export function load() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -63,6 +82,7 @@ export function load() {
   } catch {
     state = blank();
   }
+  syncWeek();
   return state;
 }
 
@@ -89,6 +109,7 @@ export function commit(fn, { undo = true } = {}) {
     if (undoStack.length > 60) undoStack.shift();
   }
   fn(state);
+  syncWeek();
   save();
   emit();
 }
@@ -98,9 +119,13 @@ export function undo() {
   const prev = undoStack.pop();
   if (!prev) return false;
   // The diary is never rolled back: undoing a task must not eat what you wrote tonight.
+  // Nor is its lock: undo must not be a way around the PIN.
   const diary = state.diary;
+  const diaryLock = state.settings.diaryLock;
   state = JSON.parse(prev);
   state.diary = diary;
+  state.settings.diaryLock = diaryLock;
+  syncWeek();
   save();
   emit();
   return true;
@@ -442,9 +467,8 @@ export function eraseAll() {
 
 export function startFresh({ name = '', goals = [] }) {
   const t = todayISO();
-  const theme = state.settings.theme;
   const s = blank(t);
-  s.settings.theme = theme;
+  s.settings = withDefaults(JSON.parse(JSON.stringify(state.settings)), s.settings);
   s.onboarded = true;
   s.profile.name = name;
   s.profile.photo = state.profile.photo;
@@ -478,7 +502,7 @@ export function loadSample() {
   s.sample = true;
   s.profile.name = '';
   s.profile.photo = state.profile.photo;
-  s.season = { title: 'Spring season', start: addDays(startOfWeek(t), -28), weeks: 12 };
+  s.season = { title: 'Spring season', start: addDays(t, -30), weeks: 12 };
   const end = addDays(s.season.start, 83);
   const rnd = seeded(20270203);
   const at = (daysAgo, h = 10) => `${addDays(t, -daysAgo)}T${String(h).padStart(2, '0')}:15:00.000Z`;
@@ -528,8 +552,8 @@ export function loadSample() {
 
   // Running
   D('Buy running shoes', 'run', 18); D('Run 3 km', 'run', 10); D('Run 5 km', 'run', 5);
-  const sat = addDays(startOfWeek(t), 5);
-  I('Run 6 km', { goalId: 'run', lane: 'week', day: sat < t ? addDays(sat, 7) : sat });
+  const sat = addDays(t, (6 - parseISO(t).getDay() + 7) % 7 || 7);
+  I('Run 6 km', { goalId: 'run', lane: 'week', day: sat });
   I('Find a 10 km race', { goalId: 'run', lane: 'next' });
   I('Learn a stretching routine', { goalId: 'run', lane: 'next' });
   I('Run 7 km', { goalId: 'run', lane: 'later' });

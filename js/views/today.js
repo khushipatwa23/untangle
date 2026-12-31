@@ -1,14 +1,16 @@
 import * as store from '../store.js';
 import { pill, habitCard, help, addForm, metricBlock, emptyNote } from '../components.js';
 import { fmtDay, numberWord, addDays, diffDays, DAYS, DAYS_SHORT, weekdayIndex, nowMinutes, weekDays, parseISO } from '../dates.js';
-import { esc, attr, popover, closePopover, modal } from '../ui.js';
+import { esc, attr, popover, closePopover, modal, toast } from '../ui.js';
 import { ICON, coverHTML } from '../art.js';
-import { realityCheck } from '../brain.js';
-import { diarySummary, face } from './diary.js';
+import { realityCheck, triage, LEVELS } from '../brain.js';
+import { diarySummary, face, PADLOCK } from './diary.js';
+import { isLocked } from '../lock.js';
 
 export const title = 'Today';
 const ROW = 54;
 let tick = null;
+let showAllFirst = false;
 
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const flagRank = { red: 0, yellow: 1, pink: 2 };
@@ -62,6 +64,7 @@ export function render(ctx) {
           }).join('')}
         </div>
       </div>
+      ${isToday ? doFirst(ctx) : ''}
     </aside>
 
     <div class="paper today-card">
@@ -107,6 +110,13 @@ export function render(ctx) {
 }
 
 function diaryCard(day, isToday) {
+  if (isLocked()) {
+    return `<a class="diary-note is-locked" href="#/diary${isToday ? '' : `/${day}`}">
+    <span class="dn-k">Dear diary <span class="dn-face">${PADLOCK}</span></span>
+    <span class="dn-t">Locked with your PIN.</span>
+    <span class="dn-cta">Unlock to write →</span>
+  </a>`;
+  }
   const { entry, mood, prompt, words } = diarySummary(day);
   const first = String(entry?.text || '').trim().split('\n')[0];
   return `<a class="diary-note" href="#/diary${isToday ? '' : `/${day}`}">
@@ -176,6 +186,38 @@ function pickList(day) {
     && (i.lane === 'week' || i.lane === 'next') && (!i.day || i.day > day));
 }
 
+/** Ranked suggestions for today: Critical → High → Normal → Low. */
+function doFirst(ctx) {
+  const items = store.live();
+  const checks = Object.fromEntries(ctx.s.goals.map((g) => [g.id, realityCheck(g, items, ctx.today)]));
+  const ranked = triage(items, { today: ctx.today, goals: ctx.s.goals, checks });
+  const head = `<h2 class="h-label df-head">Do first ${help(`Everything open, ranked for today. ${LEVELS.map((l) => `${l.label}: ${l.hint}.`).join(' ')} Tick it off here, or press Today to put it on today's page.`)}</h2>`;
+  if (!ranked.length) {
+    return `<section class="paper do-first">${head}<p class="soft">Nothing pressing. Pick something you want to do, or brain-dump what is on your mind.</p></section>`;
+  }
+  // Above the day on smaller screens, so keep it short there.
+  const SHOW = matchMedia('(max-width: 1240px)').matches ? 4 : 6;
+  const shown = showAllFirst ? ranked : ranked.slice(0, SHOW);
+  const counts = Object.fromEntries(LEVELS.map((l) => [l.id, ranked.filter((r) => r.level === l.id).length]));
+  const groups = LEVELS.map((l) => [l, shown.filter((r) => r.level === l.id)]).filter(([, list]) => list.length);
+  return `<section class="paper do-first">
+    ${head}
+    <p class="df-sum">${LEVELS.filter((l) => counts[l.id]).map((l) => `<span class="df-n df-${l.id}"><b>${counts[l.id]}</b> ${l.label.toLowerCase()}</span>`).join('')}</p>
+    <div class="df-groups">${groups.map(([l, list]) => `<div class="df-group df-${l.id}">
+      <h3 class="df-level"><i aria-hidden="true"></i>${l.label}</h3>
+      <ol class="df-list">${list.map(({ item: i, reason }) => `<li class="df-row" data-id="${i.id}">
+        <button type="button" class="ck" data-act="toggle" data-id="${i.id}" aria-pressed="false" aria-label="Mark done: ${attr(i.text)}">${ICON.check}</button>
+        <span class="df-body">
+          <button type="button" class="df-text" data-act="item-menu" data-id="${i.id}">${esc(i.text)}</button>
+          <span class="df-why">${esc(reason)}</span>
+        </span>
+        ${i.day === ctx.today ? '' : `<button type="button" class="df-today" data-act="do-today" data-id="${i.id}" title="Put it on today's page">Today</button>`}
+      </li>`).join('')}</ol>
+    </div>`).join('')}</div>
+    ${ranked.length > SHOW ? `<button type="button" class="link df-more" data-act="df-more">${showAllFirst ? 'Show fewer' : `Show all ${ranked.length}`}</button>` : ''}
+  </section>`;
+}
+
 const RANK = { delusional: 0, past: 1, tight: 2, unknown: 3, empty: 4, 'on-track': 5, done: 6 };
 function worstGoal(goals, today) {
   const items = store.live();
@@ -204,6 +246,11 @@ export function mount(root) {
 export function leave() { clearInterval(tick); }
 
 export const act = {
+  'do-today'(el, e, ctx) {
+    store.updateItem(el.dataset.id, { day: ctx.today, lane: 'week' });
+    toast('On today’s page.');
+  },
+  'df-more'(el, e, ctx) { showAllFirst = !showAllFirst; ctx.rerender(); },
   carry(el, e, ctx) {
     const day = dayOf(ctx);
     store.commit(() => {
