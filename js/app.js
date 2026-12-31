@@ -6,14 +6,16 @@ import { dockIcon, ICON } from './art.js';
 import { openItemMenu, openHabitMenu, openMetric, stamp } from './components.js';
 
 import * as today from './views/today.js';
+import * as week from './views/week.js';
+import * as month from './views/month.js';
 import * as dump from './views/dump.js';
 import * as sort from './views/sort.js';
 import * as inbox from './views/inbox.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, dump, sort, inbox, welcome };
+const VIEWS = { today, week, month, dump, sort, inbox, welcome };
 const DOCK = [
-  ['today', 'Today'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'],
+  ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
 
