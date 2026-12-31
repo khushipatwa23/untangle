@@ -8,14 +8,16 @@ import { openItemMenu, openHabitMenu, openMetric, stamp } from './components.js'
 import * as today from './views/today.js';
 import * as week from './views/week.js';
 import * as month from './views/month.js';
+import * as season from './views/season.js';
+import * as goal from './views/goal.js';
 import * as dump from './views/dump.js';
 import * as sort from './views/sort.js';
 import * as inbox from './views/inbox.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, week, month, dump, sort, inbox, welcome };
+const VIEWS = { today, week, month, season, goal, dump, sort, inbox, welcome };
 const DOCK = [
-  ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'],
+  ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
 
