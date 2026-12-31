@@ -1,16 +1,28 @@
 {
+  "id": "/untangle/",
   "name": "Untangle: a twelve-week planner",
   "short_name": "Untangle",
   "description": "Dump everything on your mind, let it sort itself, and find out if your goals are realistic. Free, offline, private.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f2b9c7",
   "theme_color": "#f2b9c7",
+  "categories": ["productivity", "lifestyle"],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    { "src": "docs/screenshots/phone-today.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Today: tasks, habits and goal numbers" },
+    { "src": "docs/screenshots/phone-season.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Twelve weeks with reality checks" },
+    { "src": "docs/screenshots/today.webp", "sizes": "2880x1800", "type": "image/webp", "form_factor": "wide", "label": "Today on a laptop" },
+    { "src": "docs/screenshots/tangle.webp", "sizes": "2880x1800", "type": "image/webp", "form_factor": "wide", "label": "A goal as a tangle, ready to untangle" }
   ]
 }

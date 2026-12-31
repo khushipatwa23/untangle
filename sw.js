@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app so it opens with no connection.
 // Bump VERSION whenever files change so returning visitors get the update.
-const VERSION = 'untangle-v1.1.0';
+const VERSION = 'untangle-v1.1.1';
 const FILES = [
   './',
   'index.html',
