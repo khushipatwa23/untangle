@@ -21,7 +21,8 @@ import * as welcome from './views/welcome.js';
 
 const VIEWS = { today, week, month, season, goal, dump, sort, inbox, cases, future, settings, find, welcome };
 const DOCK = [
-  ['find', 'Find'], ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'], ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'], ['settings', 'Settings'],
+  ['find', 'Find'], ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'],
+  ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'], ['settings', 'Settings'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };
 
@@ -245,6 +246,9 @@ async function boot() {
   render();
   document.body.classList.add('ready');
   navigator.storage?.persist?.().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   let day = todayISO();
   setInterval(() => { if (todayISO() !== day) { day = todayISO(); render(); } }, 60000);
 }
