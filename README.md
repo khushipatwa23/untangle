@@ -7,6 +7,27 @@ A free twelve-week planner that tells you, kindly, when a goal is delusional.
 No account, no subscription, no AI service. It runs entirely in your browser,
 works offline, and can be installed like an app on a phone or laptop.
 
+![Today: tasks, habits, an hour-by-hour timeline and live goal numbers](docs/screenshots/today.webp)
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Brain dump as a mind map](docs/screenshots/brain-dump.webp) | ![Sorted for you, nothing saved yet](docs/screenshots/sort.webp) |
+| **Brain Dump**: everything on your mind, as a mind map | **Sort**: Future Me files every thought at once |
+| ![A goal's steps as a tangle of red string](docs/screenshots/tangle.webp) | ![Twelve weeks with reality checks](docs/screenshots/season.webp) |
+| **Tangle**: press Untangle to get the order | **Season**: *On track*, *Tight* or *Delusional?* |
+| ![Decorating the month with stickers](docs/screenshots/decorate.webp) | ![Tell me all your goals](docs/screenshots/welcome.webp) |
+| **Decorate**: covers, stickers, words, tape | **Start**: three goals in plain words |
+
+On a phone:
+
+<p>
+  <img src="docs/screenshots/phone-today.webp" width="260" alt="Today on a phone">
+  <img src="docs/screenshots/phone-dump.webp" width="260" alt="Brain dump on a phone">
+  <img src="docs/screenshots/phone-season.webp" width="260" alt="Season on a phone">
+</p>
+
 ## What it does
 
 | Page | What it is for |
@@ -64,11 +85,15 @@ Chrome and Edge allow this on the same computer. Safari usually blocks it.
 
 ## Install it as an app
 
+Untangle is a Progressive Web App: the website *is* the app. Install it straight from the
+browser, with no app store, no download page, and nothing to pay. Once installed it gets its own
+icon and window, and opens offline.
+
 - **iPhone / iPad (Safari)**: Share → Add to Home Screen.
 - **Android (Chrome)**: ⋮ menu → Install app (or Add to Home screen).
 - **Mac / Windows (Chrome or Edge)**: the install icon in the address bar, or **Settings → Install**.
 
-After the first visit it opens offline.
+Updates download in the background whenever you open it online, and apply the next time you open it.
 
 ## Run it locally
 
