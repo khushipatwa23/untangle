@@ -76,19 +76,22 @@ function board(g, items) {
 /* -------------------------------------------------------------- tangle */
 
 function positions(g, items) {
+  // A 5 x 6 grid (minus the middle, where the Untangle button sits). Odd columns are
+  // staggered half a row so neighbours never share a line, and every centre stays far
+  // enough from the edge that a label is never cut off.
   const r = rng(hash(g.id) || 7);
-  const cols = 6;
-  const rows = 5;
+  const cols = 5;
+  const rows = 6;
   let cells = [];
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (!(y === 2 && (x === 2 || x === 3))) cells.push([x, y]);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (!(x === 2 && (y === 2 || y === 3))) cells.push([x, y]);
   cells = cells.map((c) => [c, r()]).sort((a, b) => a[1] - b[1]).map(([c]) => c);
   const pos = new Map();
   items.forEach((it, idx) => {
     const [cx, cy] = cells[idx % cells.length];
-    const lap = Math.floor(idx / cells.length);
+    const lap = Math.floor(idx / cells.length) % 3;
     const jr = rng(hash(it.id));
-    const x = ((cx + 0.15 + jr() * 0.55 + lap * 0.35) / cols) * 100;
-    const y = ((cy + 0.2 + jr() * 0.5 + lap * 0.3) / rows) * 100;
+    const x = 8 + ((cx + 0.5 + (jr() - 0.5) * 0.2 + lap * 0.22) / cols) * 84;
+    const y = 6 + ((cy + 0.5 + (cx % 2) * 0.5 + (jr() - 0.5) * 0.2 + lap * 0.25) / (rows + 0.5)) * 88;
     pos.set(it.id, [Math.min(88, x), Math.min(92, y), Math.round((jr() - 0.5) * 10)]);
   });
   return pos;

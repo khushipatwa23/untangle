@@ -696,7 +696,7 @@ textarea.field { resize: vertical; min-height: 44px; }
 .tangle-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tangle-lines path { fill: none; stroke: var(--red); stroke-width: 1.3; vector-effect: non-scaling-stroke; opacity: 0.85; stroke-linecap: round; }
 .tl-dots circle { fill: var(--red); }
-.t-node { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); max-width: 210px; z-index: 2; }
+.t-node { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); width: max-content; max-width: min(210px, 34%); z-index: 2; }
 .t-node .pill-plain { background: color-mix(in srgb, var(--paper) 85%, transparent); padding: 4px 8px; border-radius: 6px; }
 .t-node .thought-card { background: color-mix(in srgb, var(--paper) 80%, transparent); border-radius: 6px; padding: 2px 6px; }
 .tangle-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: grid; justify-items: center; gap: 10px; text-align: center; padding: 22px 26px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 88%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--paper) 55%, transparent); }
@@ -988,7 +988,7 @@ textarea.field { resize: vertical; min-height: 44px; }
   .day-col { scroll-snap-align: start; min-height: 260px; }
   .board { grid-template-columns: repeat(4, minmax(80vw, 1fr)); scroll-snap-type: x mandatory; }
   .lane { scroll-snap-align: start; min-height: 360px; }
-  .tangle { height: 640px; }
+  .tangle { height: 860px; }
   .t-node { max-width: 140px; }
   .t-node .pill { font-size: 11.5px; }
   .cal { padding: 0 6px 10px; }

@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app so it opens with no connection.
 // Bump VERSION whenever files change so returning visitors get the update.
-const VERSION = 'untangle-v1.0.0';
+const VERSION = 'untangle-v1.0.1';
 const FILES = [
   './',
   'index.html',
@@ -41,7 +41,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
