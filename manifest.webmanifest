@@ -1,0 +1,16 @@
+{
+  "name": "Untangle: a twelve-week planner",
+  "short_name": "Untangle",
+  "description": "Dump everything on your mind, let it sort itself, and find out if your goals are realistic. Free, offline, private.",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2b9c7",
+  "theme_color": "#f2b9c7",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
