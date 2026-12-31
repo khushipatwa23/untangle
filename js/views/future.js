@@ -5,6 +5,7 @@ import { esc, attr, confirmBox } from '../ui.js';
 import { ICON } from '../art.js';
 import { realityCheck, velocity, tokenize } from '../brain.js';
 import { verdictStamp } from './season.js';
+import { moodInsight } from './diary.js';
 
 export const title = 'Future Me';
 
@@ -23,6 +24,8 @@ export function render(ctx) {
   const letters = [...s.letters].sort((a, b) => a.opensOn.localeCompare(b.opensOn));
   const end = store.seasonEnd();
   const name = s.profile.name ? `, ${esc(s.profile.name)}` : '';
+  const mood = moodInsight(s, ctx.today);
+  const r1 = (x) => (Math.round(x * 10) / 10).toString();
 
   return `<section class="future">
     <header class="view-head">
@@ -41,6 +44,7 @@ export function render(ctx) {
           <li><span class="fm-ico">↗</span><span>${vel > 0 ? `You finish about <b>${(Math.round(vel * 10) / 10)}</b> things a week, counting the last three weeks.` : 'Finish a few things and I will learn your pace.'}</span></li>
           ${best >= 0 ? `<li><span class="fm-ico">★</span><span><b>${DAYS[best]}</b> is your best day: ${byDay[best]} of ${done.length} things finished. Put the hard thing there.</span></li>` : ''}
           ${streaks[0] && streaks[0][1] > 1 ? `<li><span class="fm-ico">●</span><span>Longest streak right now: <b>${esc(streaks[0][0].text)}</b>, ${streaks[0][1]} days. Don't break the chain tonight.</span></li>` : ''}
+          ${mood?.best ? `<li><span class="fm-ico">♥</span><span>On days you <b>${esc(mood.best.habit.text.toLowerCase())}</b>, your diary mood averages <b>${r1(mood.best.on)}</b> out of 5. On days you don't, <b>${r1(mood.best.off)}</b>. <a href="#/diary">Diary</a></span></li>` : mood ? `<li><span class="fm-ico">♥</span><span>${mood.good} of your last ${mood.total} diary days were good or better. <a href="#/diary">Diary</a></span></li>` : ''}
           ${words.length ? `<li><span class="fm-ico">✎</span><span>Your head keeps coming back to <b>${words.map(esc).join('</b>, <b>')}</b>.</span></li>` : ''}
         </ul>
       </div>

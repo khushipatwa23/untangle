@@ -6,6 +6,7 @@ import { dockIcon, ICON } from './art.js';
 import { openItemMenu, openHabitMenu, openMetric, stamp } from './components.js';
 
 import * as today from './views/today.js';
+import * as diary from './views/diary.js';
 import * as week from './views/week.js';
 import * as month from './views/month.js';
 import * as season from './views/season.js';
@@ -19,9 +20,9 @@ import * as settings from './views/settings.js';
 import * as find from './views/find.js';
 import * as welcome from './views/welcome.js';
 
-const VIEWS = { today, week, month, season, goal, dump, sort, inbox, cases, future, settings, find, welcome };
+const VIEWS = { today, diary, week, month, season, goal, dump, sort, inbox, cases, future, settings, find, welcome };
 const DOCK = [
-  ['find', 'Find'], ['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'],
+  ['find', 'Find'], ['today', 'Today'], ['diary', 'Diary'], ['week', 'Week'], ['month', 'Month'], ['season', 'Season'],
   ['dump', 'Brain Dump'], ['inbox', 'Inbox'], ['cases', 'Case Files'], ['future', 'Future Me'], ['settings', 'Settings'],
 ];
 const DOCK_OWNER = { goal: 'season', sort: 'dump' };

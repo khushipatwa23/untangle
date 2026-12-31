@@ -32,6 +32,7 @@ export function blank(today = todayISO()) {
     letters: [],
     reviews: {},
     decor: {},
+    diary: {},
     settings: {
       theme: 'rose',
       dayStart: 8,
@@ -96,10 +97,30 @@ export const canUndo = () => undoStack.length > 0;
 export function undo() {
   const prev = undoStack.pop();
   if (!prev) return false;
+  // The diary is never rolled back: undoing a task must not eat what you wrote tonight.
+  const diary = state.diary;
   state = JSON.parse(prev);
+  state.diary = diary;
   save();
   emit();
   return true;
+}
+
+// Typing saves quietly: state changes at once, the disk write waits a moment.
+let saveTimer = null;
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 400);
+}
+export function flushSave() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  save();
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
 }
 
 // Another tab changed the data: pick it up.
@@ -358,6 +379,36 @@ export function saveReview(weekStart, fields) {
   commit((s) => { s.reviews[weekStart] = { ...(s.reviews[weekStart] || {}), ...fields, savedAt: nowISO() }; });
 }
 
+/* --------------------------------------------------------------- diary */
+
+export const diaryEntry = (day) => state.diary[day] || null;
+const blankPage = () => ({ text: '', mood: null, photo: null, createdAt: nowISO(), updatedAt: nowISO() });
+function tidyPage(s, day) {
+  const e = s.diary[day];
+  if (e && !String(e.text || '').trim() && !e.mood && !e.photo) delete s.diary[day];
+}
+
+/** While typing: no re-render, no undo step. */
+export function setDiaryText(day, text) {
+  const e = state.diary[day] || blankPage();
+  e.text = String(text || '');
+  e.updatedAt = nowISO();
+  state.diary[day] = e;
+  tidyPage(state, day);
+  saveSoon();
+}
+
+/** Mood, photo: a normal change that re-renders, but stays out of undo (see undo()). */
+export function setDiary(day, patch) {
+  flushSave();
+  commit((s) => {
+    const e = s.diary[day] || blankPage();
+    Object.assign(e, patch, { updatedAt: nowISO() });
+    s.diary[day] = e;
+    tidyPage(s, day);
+  }, { undo: false });
+}
+
 export function decorFor(month) {
   return state.decor[month] || { cover: 'ooo', paper: 'plain', stickers: [] };
 }
@@ -397,6 +448,7 @@ export function startFresh({ name = '', goals = [] }) {
   s.onboarded = true;
   s.profile.name = name;
   s.profile.photo = state.profile.photo;
+  if (!state.sample) s.diary = state.diary;
   const end = addDays(s.season.start, s.season.weeks * 7 - 1);
   for (const g of goals) {
     if (!g.text.trim()) continue;
@@ -522,6 +574,25 @@ export function loadSample() {
     opensOn: end,
     openedAt: null,
   });
+
+  // A diary with a few real pages; on days with a walk the mood tends to be better.
+  const walk = s.habits[0].log;
+  for (const d of [1, 4, 9]) walk[addDays(t, -d)] = 1;
+  delete walk[addDays(t, -2)];
+  const pages = {
+    1: [4, 'Printed the first labels. The printer jammed twice and I talked to it like a horse. Maya said the boxes look "expensive", which I am choosing to take as a compliment.'],
+    2: [2, 'Tired. Skipped the walk and felt it all day. Spent an hour on a font, again. Tomorrow: walk first, fonts never.'],
+    4: [5, 'FIRST ORDER FROM A STRANGER. Not mum, not Ines. A stranger. Wrapped it like it was going to the queen.'],
+    6: [3, 'Okay day. Spanish went fine: I can now order a coffee and apologise, which covers most of life.'],
+    9: [4, 'Ran 5 km without stopping. Slow, but no walking. Ines put the stall price up; we will see.'],
+  };
+  for (let d = 1; d <= 16; d++) {
+    const day = addDays(t, -d);
+    const [mood, text] = pages[d] || [null, ''];
+    if (!mood && rnd() < 0.3) continue;
+    const m = mood || Math.max(1, Math.min(5, (walk[day] ? 4 : 3) + (rnd() < 0.3 ? -1 : 0) + (rnd() < 0.15 ? 1 : 0)));
+    s.diary[day] = { text, mood: m, photo: null, createdAt: at(d, 21), updatedAt: at(d, 21) };
+  }
 
   for (let w = 1; w <= 4; w++) {
     s.reviews[addDays(s.season.start, (w - 1) * 7)] = [

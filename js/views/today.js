@@ -4,6 +4,7 @@ import { fmtDay, numberWord, addDays, diffDays, DAYS, DAYS_SHORT, weekdayIndex, 
 import { esc, attr, popover, closePopover, modal } from '../ui.js';
 import { ICON, coverHTML } from '../art.js';
 import { realityCheck } from '../brain.js';
+import { diarySummary, face } from './diary.js';
 
 export const title = 'Today';
 const ROW = 54;
@@ -100,8 +101,19 @@ export function render(ctx) {
           <span class="fm-verdict v-${worst.check.verdict}">${esc(worst.check.headline)}</span>
           <span class="fm-detail">${esc(worst.goal.short)}: ${esc(worst.check.detail)}</span>
         </a>` : goals.length ? '' : emptyNote('No goals yet.', '<a class="btn red sm" href="#/season">Add a goal</a>')}
+      ${day <= ctx.today ? diaryCard(day, isToday) : ''}
     </aside>
   </section>`;
+}
+
+function diaryCard(day, isToday) {
+  const { entry, mood, prompt, words } = diarySummary(day);
+  const first = String(entry?.text || '').trim().split('\n')[0];
+  return `<a class="diary-note" href="#/diary${isToday ? '' : `/${day}`}">
+    <span class="dn-k">Dear diary ${mood ? `<span class="dn-face">${face(mood, 24)}</span>` : ''}</span>
+    <span class="dn-t">${first ? `${esc(first.slice(0, 90))}${first.length > 90 ? '…' : ''}` : esc(prompt)}</span>
+    <span class="dn-cta">${words ? `${words} ${words === 1 ? 'word' : 'words'} · keep writing` : isToday ? 'Write tonight’s page' : 'Write that day’s page'} →</span>
+  </a>`;
 }
 
 function timelineHTML(day, timed, isToday) {
